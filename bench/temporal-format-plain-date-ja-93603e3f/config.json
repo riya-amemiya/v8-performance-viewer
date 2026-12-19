@@ -1,4 +1,4 @@
 {
-  "versions": ["15.3", "15.4"],
+  "versions": ["15.3", "15.4", "bun@1.5.0"],
   "bench": "./temporal-format-plain-date-ja-93603e3f.js"
 }

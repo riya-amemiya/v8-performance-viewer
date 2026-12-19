@@ -12,7 +12,9 @@
 //   node scripts/measure.mjs --plan plan.json --bench <name> --d8-root <dir> --out <dir> [--sample]
 //
 // <dir given to --d8-root> is expected to contain a directory named
-// "d8-<version.key>" per version, each holding a d8 executable.
+// "d8-<version.key>" per version, each holding a d8 executable, or a bun
+// executable for "bun@x.y.z" versions. Bun runs the harness through
+// scripts/harness-bun.js without the d8 flags (they are V8-only).
 //
 // --sample marks the measurements as sample data; the viewer shows a banner
 // for results merged from them. Used to produce committed placeholder data
@@ -26,6 +28,7 @@ import { fileURLToPath } from 'node:url';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const harnessPath = join(repoRoot, 'scripts', 'harness.js');
+const bunHarnessPath = join(repoRoot, 'scripts', 'harness-bun.js');
 
 // Interleaved rounds per version. The reported stats pool the samples of all
 // rounds, so a disturbance during one round is outvoted by the others.
@@ -90,9 +93,14 @@ const benchFile = resolve(repoRoot, bench.dir, bench.bench);
 // the harness script.
 const d8Flags = [...DEFAULT_D8_FLAGS, ...(Array.isArray(bench.d8Flags) ? bench.d8Flags : [])];
 
+function flagsFor(version) {
+  return version.kind === 'bun' ? [] : d8Flags;
+}
+
 function runOnce(version) {
-  const d8 = join(d8Root, `d8-${version.key}`, 'd8');
-  const output = execFileSync(d8, [...d8Flags, harnessPath, '--', benchFile], {
+  const isBun = version.kind === 'bun';
+  const bin = join(d8Root, `d8-${version.key}`, isBun ? 'bun' : 'd8');
+  const output = execFileSync(bin, [...flagsFor(version), isBun ? bunHarnessPath : harnessPath, '--', benchFile], {
     encoding: 'utf8',
     timeout: 15 * 60_000,
     maxBuffer: 16 * 1024 * 1024,
@@ -184,7 +192,7 @@ for (const version of versions) {
     source: version.source,
     sha: version.sha,
     d8Version: entry.d8Version,
-    d8Flags,
+    d8Flags: flagsFor(version),
     rounds: ROUNDS,
     innerIterations: innerSorted[Math.floor(innerSorted.length / 2)],
     innerIterationsPerRound: entry.inners,

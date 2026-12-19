@@ -1,4 +1,4 @@
 {
-  "versions": ["15.5", "15.6"],
+  "versions": ["15.5", "15.6", "bun@1.5.0"],
   "bench": "./temporal-plain-date-format-japanese-9dcfdb76.js"
 }

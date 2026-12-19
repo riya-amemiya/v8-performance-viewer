@@ -1,4 +1,4 @@
 {
-  "versions": ["15.8", "main"],
+  "versions": ["15.8", "main", "bun@1.5.0"],
   "bench": "./array-sort-60110c78.js"
 }

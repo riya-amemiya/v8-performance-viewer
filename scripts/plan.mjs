@@ -20,6 +20,8 @@
 //   "main"        any branch name existing on the fork remote (the submodule
 //                 origin), e.g. "main" or "claude/optimize-v8-array-flat".
 //   <40-hex sha>  an exact commit, fetched from the fork remote.
+//   "bun@1.5.0"   a Bun release (JavaScriptCore), downloaded instead of built;
+//                 resolved to the oven-sh/bun tag bun-v1.5.0.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, appendFileSync } from 'node:fs';
@@ -27,6 +29,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const UPSTREAM_URL = 'https://chromium.googlesource.com/v8/v8.git';
+const BUN_URL = 'https://github.com/oven-sh/bun.git';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -72,6 +75,16 @@ function sanitizeKey(spec) {
 }
 
 function resolveSpec(spec) {
+  const bun = /^bun@(\d+\.\d+\.\d+)$/.exec(spec);
+  if (bun) {
+    const tagRef = `refs/tags/bun-v${bun[1]}`;
+    const tags = lsRemote(BUN_URL, tagRef);
+    if (!tags.has(tagRef)) {
+      throw new Error(`oven-sh/bun has no release tag for "${spec}"`);
+    }
+    return { spec, kind: 'bun', source: 'bun', ref: tagRef, sha: tags.get(tagRef), resolved: `bun-v${bun[1]}` };
+  }
+
   if (/^[0-9a-f]{40}$/i.test(spec)) {
     return { spec, kind: 'sha', source: 'origin', ref: spec, sha: spec.toLowerCase(), resolved: spec };
   }
