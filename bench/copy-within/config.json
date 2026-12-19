@@ -1,4 +1,4 @@
 {
-  "versions": ["14.5", "15.2"],
+  "versions": ["14.5", "15.2", "bun@1.5.0"],
   "bench": "./copy-within.js"
 }

@@ -46,6 +46,7 @@ percent versus the reference. Each entry accepts the following version specs.
 | `15.1.208` | Exact or partial upstream tag. The newest matching tag wins (`-pgo` helper tags are ignored). |
 | `main` | Any branch existing on the fork (the submodule remote), e.g. `main` or an experiment branch. |
 | 40-hex sha | An exact commit on the fork. |
+| `bun@1.5.0` | A Bun release (JavaScriptCore), downloaded from oven-sh/bun instead of built. Runs the same harness through `scripts/harness-bun.js`; the d8 flags below do not apply. |
 
 Every bench runs under a fixed 64MB young generation, fixed heap growth, no memory
 reducer, and `--no-allocation-site-pretenuring`. The fixed sizes keep the GC schedule

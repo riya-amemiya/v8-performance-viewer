@@ -1,4 +1,4 @@
 {
-  "versions": ["15.4", "15.5"],
+  "versions": ["15.4", "15.5", "bun@1.5.0"],
   "bench": "./array-last-index-of-packed-smi-hit-start.js"
 }

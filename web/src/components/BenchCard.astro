@@ -30,7 +30,7 @@ function tipText(run: any): string {
     `mean ${fmtFull.format(Math.round(run.stats.mean))} ± ${fmtFull.format(Math.round(run.stats.stddev))}`,
     `CV ${(run.stats.cv * 100).toFixed(1)}%`,
     `${run.samples.length} samples × ${fmtFull.format(run.innerIterations)} iterations`,
-    `d8 ${run.d8Version}`,
+    run.kind === 'bun' ? run.d8Version : `d8 ${run.d8Version}`,
   ];
   if (!run.reference) {
     lines.splice(1, 0, `${deltaLabel(run.percentVsReference)} vs ${reference.spec}`);
