@@ -12,9 +12,7 @@
 //   node scripts/measure.mjs --plan plan.json --bench <name> --d8-root <dir> --out <dir> [--sample]
 //
 // <dir given to --d8-root> is expected to contain a directory named
-// "d8-<version.key>" per version, each holding a d8 executable, or a bun
-// executable for "bun@x.y.z" versions. Bun runs the harness through
-// scripts/harness-bun.js without the d8 flags (they are V8-only).
+// "d8-<version.key>" per version, each holding a d8 executable.
 //
 // --sample marks the measurements as sample data; the viewer shows a banner
 // for results merged from them. Used to produce committed placeholder data
