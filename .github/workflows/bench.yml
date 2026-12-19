@@ -47,7 +47,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # "bun@x.y.z" versions are downloaded from the Bun release, not built.
       - name: Download bun
         if: matrix.version.kind == 'bun'
         env:

@@ -20,8 +20,6 @@
 //   "main"        any branch name existing on the fork remote (the submodule
 //                 origin), e.g. "main" or "claude/optimize-v8-array-flat".
 //   <40-hex sha>  an exact commit, fetched from the fork remote.
-//   "bun@1.5.0"   a Bun release (JavaScriptCore), downloaded instead of built;
-//                 resolved to the oven-sh/bun tag bun-v1.5.0.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, appendFileSync } from 'node:fs';
