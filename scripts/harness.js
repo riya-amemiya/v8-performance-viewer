@@ -44,8 +44,12 @@ if (scriptArgs.length < 1) {
   fail('usage: d8 scripts/harness.js -- <bench-file.js>');
 }
 
+var job = scriptArgs.length > 1 ? JSON.parse(scriptArgs[1]) : {};
+
 try {
+  if (job.prelude) load(job.prelude);
   load(scriptArgs[0]);
+  if (job.caseName) globalThis.run = suiteCase(job.caseName).create();
 } catch (e) {
   fail('failed to load bench file "' + scriptArgs[0] + '"; ' + String(e));
 }
@@ -54,7 +58,7 @@ if (typeof globalThis.run !== 'function') {
   fail('bench file must define a global function run()');
 }
 
-var config = Object.assign({}, DEFAULTS, typeof globalThis.BENCH_CONFIG === 'object' ? globalThis.BENCH_CONFIG : {});
+var config = Object.assign({}, DEFAULTS, typeof globalThis.BENCH_CONFIG === 'object' ? globalThis.BENCH_CONFIG : {}, job.config);
 
 // Global sink defeating dead-code elimination of run() results.
 var __benchSink = null;
@@ -108,6 +112,13 @@ function stats(values) {
 try {
   if (typeof globalThis.setup === 'function') {
     setup();
+  }
+
+  if (job.memoryIterations) {
+    measureOnce(job.memoryIterations);
+    print('V8BENCH_MEMORY_READY');
+    readline();
+    quit(0);
   }
 
   var inner = config.innerIterations > 0 ? config.innerIterations : calibrate();

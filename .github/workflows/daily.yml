@@ -1,0 +1,123 @@
+name: daily benchmarks
+
+on:
+  schedule:
+    - cron: "37 0 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "suite/**"
+      - ".github/workflows/daily.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      versions: ${{ steps.plan.outputs.versions }}
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Resolve runtimes and split the suite
+        id: plan
+        run: node scripts/plan-daily.mjs --out plan.json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plan
+          path: plan.json
+          if-no-files-found: error
+
+  runtimes:
+    needs: plan
+    uses: ./.github/workflows/runtimes.yml
+    with:
+      versions: ${{ needs.plan.outputs.versions }}
+
+  measure:
+    needs: [plan, runtimes]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    name: measure (${{ matrix.shard }})
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: plan
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: d8-*
+          path: d8-bin
+
+      - name: Measure every runtime
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          chmod +x d8-bin/d8-*/*
+          node scripts/measure-daily.mjs --plan plan.json --d8-root d8-bin --shard "$SHARD" --out measurements
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: daily-${{ matrix.shard }}
+          path: measurements
+          if-no-files-found: error
+
+  record:
+    needs: [plan, measure]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: bench-data
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: plan
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: daily-*
+          path: measurements
+
+      - name: Record the measurements in the history database
+        run: |
+          scripts/data-branch.sh pull
+          node scripts/record.mjs --plan plan.json --measurements measurements
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: history-backup
+          path: data/history.sqlite
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Publish the history database
+        run: scripts/data-branch.sh push
+
+  deploy:
+    needs: record
+    if: ${{ !cancelled() && needs.record.result == 'success' }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy.yml

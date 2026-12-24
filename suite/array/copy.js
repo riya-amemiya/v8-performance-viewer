@@ -1,0 +1,75 @@
+defineSuite({ category: 'array', group: 'copy', title: 'Copy and combine' }, (add) => {
+  const size = 1000;
+
+  for (const kind of [...ELEMENT_KINDS, 'dictionary-smi']) {
+    add({ method: 'slice', kind, size }, () => {
+      const a = makeArray(kind, size);
+      return () => a.slice().length;
+    });
+    add({ method: 'spread', kind, size }, () => {
+      const a = makeArray(kind, size);
+      return () => [...a].length;
+    });
+    add({ method: 'Array.from', kind, size }, () => {
+      const a = makeArray(kind, size);
+      return () => Array.from(a).length;
+    });
+    add({ method: 'concat', kind, size }, () => {
+      const a = makeArray(kind, size);
+      return () => a.concat(a).length;
+    });
+  }
+  for (const kind of ELEMENT_KINDS) {
+    const replacement = elementOf(kind, 5);
+    add({ method: 'toReversed', kind, size }, () => {
+      const a = makeArray(kind, size);
+      return () => a.toReversed().length;
+    });
+    add({ method: 'with', kind, size }, () => {
+      const a = makeArray(kind, size);
+      return () => a.with(size / 2, replacement).length;
+    });
+    add({ method: 'toSpliced', kind, size }, () => {
+      const a = makeArray(kind, size);
+      return () => a.toSpliced(size / 2, 1, replacement).length;
+    });
+  }
+
+  add({ method: 'concat', kind: 'packed-smi', variant: 'mixed with double', size }, () => {
+    const a = makeArray('packed-smi', size);
+    const b = makeArray('packed-double', size);
+    return () => a.concat(b).length;
+  });
+  add({ method: 'concat', kind: 'packed-smi', variant: '10 arrays', size: 100 }, () => {
+    const chunks = Array.from({ length: 10 }, () => makeArray('packed-smi', 100));
+    return () => [].concat(...chunks).length;
+  });
+  add({ method: 'spread', kind: 'packed-smi', variant: 'merge two', size }, () => {
+    const a = makeArray('packed-smi', size);
+    return () => [...a, ...a].length;
+  });
+  add({ method: 'slice', kind: 'packed-smi', variant: 'middle window', size }, () => {
+    const a = makeArray('packed-smi', size);
+    return () => a.slice(400, 600).length;
+  });
+  add({ method: 'slice', kind: 'packed-smi', variant: 'negative', size }, () => {
+    const a = makeArray('packed-smi', size);
+    return () => a.slice(-10).length;
+  });
+  add({ method: 'index copy', kind: 'packed-smi', variant: 'preallocated', size }, () => {
+    const a = makeArray('packed-smi', size);
+    return () => {
+      const b = new Array(size);
+      for (let i = 0; i < size; i++) b[i] = a[i];
+      return b.length;
+    };
+  });
+  add({ method: 'spread', kind: 'packed-smi', variant: 'call arguments', size }, () => {
+    const a = makeArray('packed-smi', size);
+    return () => Math.max(...a);
+  });
+  add({ method: 'apply', kind: 'packed-smi', variant: 'call arguments', size }, () => {
+    const a = makeArray('packed-smi', size);
+    return () => Math.max.apply(null, a);
+  });
+});

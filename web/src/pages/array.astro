@@ -1,0 +1,49 @@
+---
+import DataStates from '../components/DataStates.astro';
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout
+  title="Array operations, V8 Performance Viewer"
+  description="Array methods across elements kinds and array lengths on V8 HEAD, Node.js, and Bun"
+  current="array"
+>
+  <div class="page-head">
+    <h1>Array operations by elements kind</h1>
+    <p>
+      Each cell divides one runtime's latest result by the other's. Below 1.00× the first runtime is faster or leaner,
+      above it the second one is. Select a cell to open its daily trend.
+    </p>
+  </div>
+  <DataStates />
+
+  <div id="app" hidden>
+    <form class="controls" onsubmit="return false">
+      <label class="select-field">Compare <select id="subject"></select></label>
+      <label class="select-field">against <select id="reference"></select></label>
+      <fieldset>
+        <legend>Measure</legend>
+        <label><input type="radio" name="metric" value="time" checked /><span>Time</span></label>
+        <label><input type="radio" name="metric" value="memory" /><span>Peak memory</span></label>
+      </fieldset>
+      <p class="matrix-key" aria-hidden="true">
+        <span>0.50× better</span><span class="matrix-ramp"></span><span>2.00× worse</span>
+      </p>
+    </form>
+
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Array operations by elements kind">
+      <table id="matrix" class="matrix"></table>
+    </div>
+
+    <section class="scaling" aria-labelledby="scaling-title">
+      <h2 id="scaling-title">Time per element as arrays grow</h2>
+      <p>A flat line means the cost grows in step with the length. The arrays hold small integers.</p>
+      <ul id="scaling-legend" class="legend"></ul>
+      <ul id="scaling" class="cards"></ul>
+    </section>
+  </div>
+</Layout>
+
+<script>
+  import '../scripts/array';
+</script>

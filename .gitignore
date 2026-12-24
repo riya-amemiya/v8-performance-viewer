@@ -12,6 +12,10 @@
 /build-validate.log
 /results/
 /plan.json
+/d8-bin/
+/measurements/
+/data/
+/web/public/data/
 
 node_modules/
 

@@ -1,29 +1,110 @@
 # v8-performance-viewer
 
-Benchmark V8 versions against each other and visualize the speed difference on the web.
+Measure JavaScript engines every day and follow their speed and memory use on the web.
 
-The V8 source lives in this repository as the `v8/` git submodule (a fork of upstream V8).
-For every benchmark folder, GitHub Actions builds `d8` at each requested version, runs the
-benchmark on every build, and publishes an [Astro](https://astro.build) viewer of the
-comparison to GitHub Pages. A bench names two or more versions; the viewer draws one bar per
-version and measures each against the first (the reference).
+The repository holds two kinds of benchmarks.
+
+- `suite/` holds about 640 cases, most of them for arrays. Together with the folders under
+  `bench/` they run every day on V8 HEAD, Node 24.x and 26.x, and Bun 1.4.x and 1.5.x. The
+  results go into a SQLite database, and the viewer draws them as daily trends.
+- `bench/` holds benchmarks for individual V8 patches. Each names two or more versions, and the
+  viewer draws one bar per version, measured against the first one (the reference).
+
+GitHub Actions builds `d8` from the V8 source, downloads Node and Bun releases, runs the
+benchmarks, and publishes an [Astro](https://astro.build) viewer to GitHub Pages. The V8 source
+is the `v8/` git submodule (a fork of upstream V8).
 
 ## Repository layout
 
 ```
 v8/                     V8 source (git submodule)
+suite/                  cases of the daily run
+  config.json           runtimes, sampling, and shard count
+  lib.js                defineSuite, array builders for each elements kind
+  array/, typed-array/, core/
 bench/<name>/           one benchmark per folder
   config.json           which versions to compare and which script to run
   <bench script>.js     the benchmark itself
 scripts/
-  plan.mjs              resolves configs into a build & run plan
+  plan-daily.mjs        resolves the runtimes and splits the daily run into shards
+  measure-daily.mjs     measures time and peak memory of one shard on every runtime
+  record.mjs            writes measurements and comparisons into the SQLite database
+  export-web.mjs        writes the JSON files the viewer reads
+  data-branch.sh        pulls and pushes the database on the bench-data branch
+  sample-db.mjs         writes a database of generated data for viewer development
+  check-suite.mjs       runs every suite case in Node
+  check-runtimes.mjs    runs every bench once on each runtime of a plan
+  plan.mjs              resolves bench/ configs into a build & run plan
+  fetch-release.mjs     downloads Node and Bun releases
   build-d8.sh           builds d8 for one resolved version (depot_tools + gclient)
   harness.js            measurement harness executed inside d8
-  measure.mjs           runs the benches referencing one version with its d8 build
+  harness-host.js       runs the same harness inside Node and Bun
+  measure.mjs           runs one bench on all of its versions
   merge-results.mjs     combines per-version measurements into comparison JSON
 web/                    Astro + Tailwind CSS viewer (bun)
-.github/workflows/bench.yml
+.github/workflows/      daily.yml, bench.yml, runtimes.yml, deploy.yml, ci.yml
 ```
+
+## Daily run
+
+`.github/workflows/daily.yml` starts at 00:37 UTC (09:37 JST), on `workflow_dispatch`, and on
+pushes to `main` touching `suite/`.
+
+1. `plan` resolves each entry of `suite/config.json`. `head` is the newest commit of upstream
+   V8, and `node@24.x` or `bun@1.5.x` is the newest matching release.
+2. `runtimes` builds `d8` and downloads the releases. A runtime that fails here is left out of
+   the run, and the others are still measured.
+3. `measure` runs the shards in parallel. A shard measures all runtimes of a case on the same
+   runner, each in a fresh process, in a shuffled order that repeats over three rounds.
+4. `record` adds the run to the database and pushes it to the `bench-data` branch. The branch
+   has a single commit holding `history.sqlite.gz`. Each run also keeps the database as an
+   artifact for 90 days.
+5. `deploy` exports the database and publishes the viewer.
+
+Time is the median over all samples. d8 and Node run with the V8 flags described below, and Bun
+runs with its defaults. Peak memory is the peak resident set size (`VmHWM`) of a separate process
+with default garbage collector settings, which performs the same number of operations on every
+runtime. It includes the runtime itself, so Node starts from a higher value than `d8`.
+
+Hosted runners do not all have the same CPU, so absolute times move from day to day. The
+viewer's "Relative to Node 24.x" scale divides by the Node 24.x result from the same runner,
+which cancels most of that out.
+
+### Working with the database
+
+```sh
+scripts/data-branch.sh pull
+sqlite3 data/history.sqlite "SELECT measured_on, started_at FROM runs"
+```
+
+The same scripts measure on your own machine and need Node 22.13 or newer. `BENCH_FILTER`
+limits the run to names containing a substring. A runtime without a binary under `d8-bin` is
+skipped, so V8 HEAD needs a `d8` build in `d8-bin/d8-<key>/`. Peak memory needs Linux.
+
+```sh
+BENCH_FILTER=binary-search node scripts/plan-daily.mjs --out plan.json
+node scripts/fetch-release.mjs --plan plan.json --d8-root d8-bin
+node scripts/measure-daily.mjs --plan plan.json --d8-root d8-bin --shard 0 --out measurements
+node scripts/record.mjs --plan plan.json --measurements measurements
+node scripts/export-web.mjs
+```
+
+### Adding a suite case
+
+Add a call to a file under `suite/`, or a new file there. Preparation goes in the outer
+function, and the returned function is what gets timed.
+
+```js
+defineSuite({ category: 'array', group: 'search', title: 'Search' }, (add) => {
+  add({ method: 'indexOf', kind: 'packed-smi', variant: 'miss', size: 1000 }, () => {
+    const a = makeArray('packed-smi', 1000);
+    return () => a.indexOf(-1);
+  });
+});
+```
+
+The timed function returns a value derived from the work. `node scripts/check-suite.mjs` runs
+every case in Node.
 
 ## Adding a benchmark
 
@@ -46,10 +127,12 @@ percent versus the reference. Each entry accepts the following version specs.
 | `15.1.208` | Exact or partial upstream tag. The newest matching tag wins (`-pgo` helper tags are ignored). |
 | `main` | Any branch existing on the fork (the submodule remote), e.g. `main` or an experiment branch. |
 | 40-hex sha | An exact commit on the fork. |
-| `bun@1.5.0` | A Bun release (JavaScriptCore), downloaded from oven-sh/bun instead of built. Runs the same harness through `scripts/harness-bun.js`; the d8 flags below do not apply. |
+| `head` | The newest commit of upstream V8's `main`. |
+| `bun@1.5.0`, `bun@1.5.x` | A Bun release (JavaScriptCore), downloaded from oven-sh/bun instead of built. `x` takes the newest match. Runs the same harness through `scripts/harness-host.js`; the d8 flags below do not apply. |
+| `node@24.24.0`, `node@24.x` | A Node release, downloaded from nodejs.org. Runs through `scripts/harness-host.js` with the d8 flags below. |
 
 Every bench runs under a fixed 64MB young generation, fixed heap growth, no memory
-reducer, and `--no-allocation-site-pretenuring`. The fixed sizes keep the GC schedule
+reducer, and `--no-allocation-site-pretenuring` (left out at `head`, where V8 no longer has that flag). The fixed sizes keep the GC schedule
 deterministic across samples; the 64MB young generation keeps scavenges rare enough that
 allocation-heavy benches measure their workload instead of scavenge scheduling (under a
 4MB young generation, array-alloc read 24–25% CV; at 64MB it reads 2–3%); and disabling
@@ -81,10 +164,10 @@ to the reference. Longer samples average more inner iterations together, so rais
 `minSampleMs` is the lever if a bench reads noisily for timing-resolution reasons; GC-pause
 noise is already handled by the default d8 flags above.
 
-## CI workflow
+## Version comparisons in CI
 
 `.github/workflows/bench.yml` runs on `workflow_dispatch` (with an optional bench-name
-filter) and on pushes to `main` touching `bench/`, `scripts/`, or `web/`.
+filter) and on pushes to `main` touching `bench/` or the scripts it uses.
 
 1. `plan` resolves every config into concrete commits (`node scripts/plan.mjs`).
 2. `build` compiles `d8` once per unique version, in parallel, inside the `v8` submodule
@@ -99,10 +182,11 @@ filter) and on pushes to `main` touching `bench/`, `scripts/`, or `web/`.
    rounds so machine drift hits every version equally, and the reported stats pool all
    rounds. Benches never share a runner with each other. Each measurement records the
    runner CPU model for cross-checking.
-4. `merge` combines the per-bench measurements into one comparison JSON per bench, with
-   every version's median expressed relative to the first (the reference).
-5. `deploy` injects the fresh result JSONs into the viewer, builds it with bun, and
-   deploys to GitHub Pages.
+4. `merge` combines the per-bench measurements into one comparison per bench, with every
+   version's median expressed relative to the first (the reference), and records it in the
+   database on the `bench-data` branch.
+5. `deploy` exports the database, builds the viewer with bun, and deploys to GitHub Pages.
+   `deploy.yml` also runs on its own when `web/` changes.
 
 GitHub Pages must be set to the "GitHub Actions" source (Settings → Pages). The deploy
 job attempts to enable this automatically; if the token lacks permission, enable it once
@@ -110,14 +194,22 @@ by hand. Pages requires a public repository unless the plan supports private Pag
 
 ## Viewer development
 
+Write 90 days of generated numbers for the viewer first. It shows a banner for them. To work
+with measured data, run `scripts/data-branch.sh pull` and `node scripts/export-web.mjs` instead.
+
+```sh
+node scripts/sample-db.mjs
+node scripts/export-web.mjs --db data/sample.sqlite
+```
+
+Then start the viewer.
+
 ```sh
 cd web
 bun install
 bun run dev
 ```
 
-The committed files under `web/src/data/results/` are shim-generated sample data (the
-viewer shows a banner for them); CI replaces them with measured results before building.
 `SITE_URL` and `BASE_PATH` override the GitHub Pages site and base path at build time.
 
 Scripts can be exercised without building V8: `node scripts/plan.mjs --pretty` prints the
