@@ -29,8 +29,8 @@ function tipText(run: any): string {
     `median ${fmtFull.format(Math.round(run.stats.median))} ops/s`,
     `mean ${fmtFull.format(Math.round(run.stats.mean))} ± ${fmtFull.format(Math.round(run.stats.stddev))}`,
     `CV ${(run.stats.cv * 100).toFixed(1)}%`,
-    `${run.samples.length} samples × ${fmtFull.format(run.innerIterations)} iterations`,
-    run.kind === 'bun' ? run.d8Version : `d8 ${run.d8Version}`,
+    `${run.sampleCount} samples × ${fmtFull.format(run.innerIterations)} iterations`,
+    run.kind === 'bun' || run.kind === 'node' ? run.d8Version : `d8 ${run.d8Version}`,
   ];
   if (!run.reference) {
     lines.splice(1, 0, `${deltaLabel(run.percentVsReference)} vs ${reference.spec}`);
@@ -39,7 +39,7 @@ function tipText(run: any): string {
 }
 ---
 
-<section class="rounded-2xl border border-ring bg-surface-1 p-5 sm:p-6">
+<section class="min-w-0 rounded-lg border border-ring bg-surface-1 p-5">
   <header class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
     <div class="min-w-0">
       <h2 class="text-base font-semibold">{result.name}</h2>
@@ -68,7 +68,7 @@ function tipText(run: any): string {
         return (
           <div
             class="flex items-center gap-3 py-0.5"
-            data-tip={tipText(run)}
+            title={tipText(run)}
             aria-label={`${run.spec}, median ${fmtFull.format(Math.round(run.stats.median))} ops per second${run.reference ? ', reference' : `, ${deltaLabel(run.percentVsReference)} vs ${reference.spec}`}`}
           >
             <span class="flex w-24 shrink-0 items-center gap-1.5 sm:w-32" title={run.resolved}>
@@ -140,7 +140,7 @@ function tipText(run: any): string {
                 <td class="py-1.5 pr-3">{fmtFull.format(Math.round(run.stats.mean))}</td>
                 <td class="py-1.5 pr-3">{fmtFull.format(Math.round(run.stats.stddev))}</td>
                 <td class="py-1.5 pr-3">{(run.stats.cv * 100).toFixed(1)}%</td>
-                <td class="py-1.5 pr-3">{run.samples.length}</td>
+                <td class="py-1.5 pr-3">{run.sampleCount}</td>
                 <td class="py-1.5 pr-3">{fmtFull.format(run.innerIterations)}</td>
                 <td class="py-1.5 font-mono">{run.sha.slice(0, 7)}</td>
               </tr>

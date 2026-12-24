@@ -11,8 +11,12 @@ on:
     branches: [main]
     paths:
       - "bench/**"
-      - "scripts/**"
-      - "web/**"
+      - "scripts/build-d8.sh"
+      - "scripts/harness*.js"
+      - "scripts/lib/runner.mjs"
+      - "scripts/measure.mjs"
+      - "scripts/merge-results.mjs"
+      - "scripts/plan.mjs"
       - ".github/workflows/bench.yml"
 
 permissions:
@@ -37,59 +41,13 @@ jobs:
 
   build:
     needs: plan
-    runs-on: ubuntu-latest
-    timeout-minutes: 350
-    strategy:
-      fail-fast: false
-      matrix:
-        version: ${{ fromJSON(needs.plan.outputs.plan).versions }}
-    name: ${{ matrix.version.kind == 'bun' && 'download' || 'build d8' }} (${{ matrix.version.spec }})
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Download bun
-        if: matrix.version.kind == 'bun'
-        env:
-          TAG: ${{ matrix.version.resolved }}
-        run: |
-          curl -fsSL -o bun.zip "https://github.com/oven-sh/bun/releases/download/$TAG/bun-linux-x64.zip"
-          unzip -q bun.zip
-          mkdir -p d8-out
-          mv bun-linux-x64/bun d8-out/bun
-          d8-out/bun --version
-
-      - name: Restore previously built d8
-        if: matrix.version.kind != 'bun'
-        id: d8-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: d8-out
-          key: d8-${{ runner.os }}-${{ matrix.version.sha }}-${{ hashFiles('scripts/build-d8.sh') }}
-
-      - name: Free disk space
-        if: matrix.version.kind != 'bun' && steps.d8-cache.outputs.cache-hit != 'true'
-        run: |
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
-            /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost
-          sudo docker image prune --all --force
-          df -h /
-
-      - name: Build d8
-        if: matrix.version.kind != 'bun' && steps.d8-cache.outputs.cache-hit != 'true'
-        env:
-          SOURCE: ${{ matrix.version.source }}
-          REF: ${{ matrix.version.ref }}
-          SHA: ${{ matrix.version.sha }}
-        run: scripts/build-d8.sh "$SOURCE" "$REF" "$SHA" "$PWD/d8-out"
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: d8-${{ matrix.version.key }}
-          path: d8-out
-          if-no-files-found: error
+    uses: ./.github/workflows/runtimes.yml
+    with:
+      versions: ${{ toJSON(fromJSON(needs.plan.outputs.plan).versions) }}
 
   bench:
     needs: [plan, build]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-latest
     # One job per bench. All of the bench's versions run on this one runner —
     # hosted runners have heterogeneous CPUs, so spreading versions across
@@ -123,6 +81,7 @@ jobs:
           node scripts/measure.mjs --plan plan.json --bench "$BENCH" --d8-root d8-bin --out measurements
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
         with:
           name: measure-${{ matrix.bench.name }}
           path: measurements
@@ -130,7 +89,13 @@ jobs:
 
   merge:
     needs: [plan, bench]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: bench-data
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -153,50 +118,17 @@ jobs:
           path: results
           if-no-files-found: error
 
+      - name: Record results in the history database
+        run: |
+          scripts/data-branch.sh pull
+          node scripts/record.mjs --comparisons results
+          scripts/data-branch.sh push
+
   deploy:
     needs: merge
-    runs-on: ubuntu-latest
+    if: ${{ !cancelled() && needs.merge.result == 'success' }}
     permissions:
       contents: read
       pages: write
       id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: bench-results
-          path: results
-
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-
-      - name: Install viewer dependencies
-        working-directory: web
-        run: bun install --frozen-lockfile
-
-      - name: Inject benchmark results
-        run: |
-          rm -f web/src/data/results/*.json
-          cp results/*.json web/src/data/results/
-
-      - name: Build viewer
-        working-directory: web
-        env:
-          SITE_URL: https://${{ github.repository_owner }}.github.io
-          BASE_PATH: /${{ github.event.repository.name }}
-        run: bun run build
-
-      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-        with:
-          enablement: true
-
-      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
-        with:
-          path: web/dist
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+    uses: ./.github/workflows/deploy.yml

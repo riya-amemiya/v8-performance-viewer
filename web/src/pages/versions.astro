@@ -1,0 +1,37 @@
+---
+import { existsSync, readFileSync } from 'node:fs';
+
+import BenchCard from '../components/BenchCard.astro';
+import Layout from '../layouts/Layout.astro';
+
+const file = 'public/data/comparisons.json';
+const results = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [];
+---
+
+<Layout
+  title="V8 versions, V8 Performance Viewer"
+  description="V8 releases compared on benchmarks for individual V8 patches"
+  current="versions"
+>
+  <div class="page-head">
+    <h1>V8 releases side by side</h1>
+    <p>
+      These benchmarks each target one V8 patch and run on the releases named in their configuration. Bars show median
+      operations per second, so longer is faster. Percentages compare with the first version, marked ref.
+    </p>
+  </div>
+  {
+    results.length > 0 ? (
+      <div class="grid items-start gap-5 lg:grid-cols-2">
+        {results.map((result: any) => (
+          <BenchCard result={result} />
+        ))}
+      </div>
+    ) : (
+      <p class="notice">
+        No comparison has been recorded yet. Start the <code>benchmarks</code> workflow in GitHub Actions to measure the
+        folders under <code>bench/</code>.
+      </p>
+    )
+  }
+</Layout>

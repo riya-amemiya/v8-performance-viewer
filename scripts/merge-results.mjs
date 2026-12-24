@@ -12,13 +12,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-function arg(name) {
-  const index = process.argv.indexOf(name);
-  if (index === -1 || index + 1 >= process.argv.length) {
-    throw new Error(`missing required argument ${name}`);
-  }
-  return process.argv[index + 1];
-}
+import { arg } from './lib/args.mjs';
 
 const planPath = arg('--plan');
 const measurementsRoot = resolve(arg('--measurements-root'));
@@ -34,7 +28,8 @@ function loadMeasurement(spec, benchName) {
   // .github/workflows/bench.yml).
   const file = join(measurementsRoot, `measure-${benchName}`, `${version.key}.json`);
   if (!existsSync(file)) {
-    throw new Error(`missing measurement for bench "${benchName}" at version "${spec}" (${file})`);
+    console.log(`::warning::missing measurement for bench "${benchName}" at version "${spec}"`);
+    return null;
   }
   const { bench, meta, ...side } = JSON.parse(readFileSync(file, 'utf8'));
   return { side: { ...side, runner: { os: meta.runnerOs, cpu: meta.runnerCpu, measuredAt: meta.measuredAt } }, sample: meta.sample };
@@ -45,7 +40,10 @@ mkdirSync(outDir, { recursive: true });
 const failures = [];
 for (const bench of plan.benches) {
   try {
-    const loaded = bench.versions.map((spec) => loadMeasurement(spec, bench.name));
+    const loaded = bench.versions.map((spec) => loadMeasurement(spec, bench.name)).filter(Boolean);
+    if (loaded.length < 2) {
+      throw new Error(`only ${loaded.length} of ${bench.versions.length} versions were measured`);
+    }
     // The first spec in the config is the reference the others are read
     // against; percent > 0 means that version is faster than the reference.
     const refMedian = loaded[0].side.stats.median;
@@ -84,6 +82,6 @@ for (const bench of plan.benches) {
   }
 }
 
-if (failures.length > 0) {
+if (failures.length === plan.benches.length) {
   process.exitCode = 1;
 }

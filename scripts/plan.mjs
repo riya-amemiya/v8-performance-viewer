@@ -27,7 +27,10 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const UPSTREAM_URL = 'https://chromium.googlesource.com/v8/v8.git';
-const BUN_URL = 'https://github.com/oven-sh/bun.git';
+const RELEASE_TAGS = {
+  bun: { url: 'https://github.com/oven-sh/bun.git', prefix: 'bun-v' },
+  node: { url: 'https://github.com/nodejs/node.git', prefix: 'v' },
+};
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -73,14 +76,25 @@ function sanitizeKey(spec) {
 }
 
 function resolveSpec(spec) {
-  const bun = /^bun@(\d+\.\d+\.\d+)$/.exec(spec);
-  if (bun) {
-    const tagRef = `refs/tags/bun-v${bun[1]}`;
-    const tags = lsRemote(BUN_URL, tagRef);
-    if (!tags.has(tagRef)) {
-      throw new Error(`oven-sh/bun has no release tag for "${spec}"`);
+  const release = /^(bun|node)@(\d+\.\d+\.\d+|\d+(?:\.\d+)?\.x)$/.exec(spec);
+  if (release) {
+    const [, kind, range] = release;
+    const { url, prefix } = RELEASE_TAGS[kind];
+    const tagPrefix = `refs/tags/${prefix}`;
+    const newest = [...lsRemote(url, `${tagPrefix}${range.replace(/x$/, '*')}`)]
+      .map(([ref, sha]) => ({ ref, sha, number: ref.slice(tagPrefix.length) }))
+      .filter(({ number }) => /^\d+\.\d+\.\d+$/.test(number))
+      .sort((a, b) => compareVersionTags(a.number, b.number))
+      .at(-1);
+    if (!newest) {
+      throw new Error(`no ${kind} release tag matches version spec "${spec}"`);
     }
-    return { spec, kind: 'bun', source: 'bun', ref: tagRef, sha: tags.get(tagRef), resolved: `bun-v${bun[1]}` };
+    return { spec, kind, source: kind, ref: newest.ref, sha: newest.sha, resolved: `${prefix}${newest.number}` };
+  }
+
+  if (spec === 'head') {
+    const sha = lsRemote(UPSTREAM_URL, 'refs/heads/main').get('refs/heads/main');
+    return { spec, kind: 'head', source: 'upstream', ref: sha, sha, resolved: `main@${sha.slice(0, 10)}` };
   }
 
   if (/^[0-9a-f]{40}$/i.test(spec)) {
@@ -140,7 +154,7 @@ function resolveSpec(spec) {
   throw new Error(`version spec "${spec}" is neither an upstream version tag, a fork branch, nor an upstream branch`);
 }
 
-function loadBenches(filter) {
+export function loadBenches(filter) {
   const benchRoot = join(repoRoot, 'bench');
   const benches = [];
   for (const entry of readdirSync(benchRoot, { withFileTypes: true })) {

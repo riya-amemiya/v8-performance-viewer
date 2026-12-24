@@ -1,137 +1,111 @@
 ---
-import '../styles/global.css';
-import BenchCard from '../components/BenchCard.astro';
+import DataStates from '../components/DataStates.astro';
+import Layout from '../layouts/Layout.astro';
 
-// Result JSONs are injected by CI (see .github/workflows/bench.yml); the
-// committed files are sample data so local dev has something to render.
-const modules = import.meta.glob('../data/results/*.json', { eager: true });
-const results = Object.values(modules)
-  .map((m: any) => m.default ?? m)
-  .sort((a: any, b: any) => a.name.localeCompare(b.name));
-
-const anySample = results.some((r: any) => r.meta?.sample);
-const meta: any = results[0]?.meta ?? {};
-const repository = meta.repository ?? 'riya-amemiya/v8-performance-viewer';
-const generatedAt = meta.generatedAt ? new Date(meta.generatedAt) : null;
-const generatedLabel = generatedAt
-  ? generatedAt.toISOString().replace('T', ' ').slice(0, 16) + ' UTC'
-  : null;
-// Benches whose newest version is at least as fast as the reference (the
-// first version in the config).
-const improved = results.filter((r: any) => r.versions[r.versions.length - 1].percentVsReference >= 0).length;
+const controls = [
+  {
+    name: 'range',
+    legend: 'Range',
+    options: [
+      ['7', '7 days'],
+      ['30', '30 days'],
+      ['90', '90 days'],
+      ['all', 'All'],
+    ],
+  },
+  {
+    name: 'metric',
+    legend: 'Measure',
+    options: [
+      ['time', 'Time'],
+      ['memory', 'Peak memory'],
+    ],
+  },
+  {
+    name: 'scale',
+    legend: 'Scale',
+    options: [
+      ['absolute', 'Absolute'],
+      ['relative', 'Relative to Node 24.x'],
+    ],
+  },
+];
 ---
 
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Speed comparison of V8 versions across the repository's benchmarks" />
-    <title>V8 Performance Viewer</title>
-  </head>
-  <body class="min-h-screen bg-page text-ink-1 antialiased">
-    <main class="mx-auto max-w-3xl px-4 py-10 sm:py-14">
-      <header>
-        <p class="text-xs font-medium tracking-widest text-ink-muted uppercase">d8 release builds · one job per version · median of samples</p>
-        <h1 class="mt-2 text-3xl font-bold tracking-tight">V8 Performance Viewer</h1>
-        <p class="mt-3 max-w-prose text-sm leading-relaxed text-ink-2">
-          Each benchmark below runs on a separate build of <span class="font-mono">d8</span> for every V8 version named in
-          its <span class="font-mono">config.json</span>. One bar per version shows median throughput in operations per
-          second — longer is faster — and each bar's percent is measured against the reference (the first version, tagged{' '}
-          <span class="font-mono">ref</span>).
-        </p>
-        {
-          generatedLabel && (
-            <p class="mt-3 text-xs text-ink-muted">
-              {results.length} benchmark{results.length === 1 ? '' : 's'} · {improved} improved at the newest version · generated {generatedLabel}
-              {meta.runNumber && ` · run #${meta.runNumber}`}
-            </p>
-          )
-        }
-      </header>
+<Layout
+  title="V8 Performance Viewer"
+  description="Daily speed and memory measurements of V8 HEAD, Node.js, and Bun"
+  current="trends"
+>
+  <div class="page-head">
+    <h1>How fast is each engine today?</h1>
+    <p>
+      Every day the same benchmarks run on V8 HEAD, Node.js, and Bun. Lower is better in every chart. Hosted runners
+      change CPU from day to day, and the relative scale cancels most of that out.
+    </p>
+  </div>
+  <DataStates />
 
+  <div id="app" hidden>
+    <section aria-label="Runtimes">
+      <p id="latest" class="latest"></p>
+      <ul id="runtimes" class="runtimes"></ul>
+    </section>
+
+    <form class="controls" onsubmit="return false">
       {
-        anySample && (
-          <div
-            class="mt-6 flex items-start gap-2.5 rounded-xl border border-ring px-4 py-3 text-sm text-ink-2"
-            style="background: color-mix(in srgb, #fab219 10%, transparent)"
-          >
-            <span aria-hidden="true">⚠</span>
-            <p>
-              Sample data. These numbers come from a local stand-in shim, not from real d8 builds — run
-              the <span class="font-mono">benchmarks</span> workflow to replace them with measured results.
-            </p>
-          </div>
-        )
+        controls.map(({ name, legend, options }) => (
+          <fieldset>
+            <legend>{legend}</legend>
+            {options.map(([value, label]) => (
+              <label>
+                <input type="radio" name={name} value={value} />
+                <span>{label}</span>
+              </label>
+            ))}
+          </fieldset>
+        ))
       }
+      <input id="search" type="search" aria-label="Find a benchmark" placeholder="Find a benchmark" autocomplete="off" />
+    </form>
 
-      {
-        results.length > 0 ? (
-          <>
-            <div class="mt-8 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-ink-muted">
-              <span class="inline-flex items-center gap-1.5">
-                <span class="h-2.5 w-2.5 rounded-[3px] bg-series-baseline" />
-                median ops/sec
-              </span>
-              <span class="inline-flex items-center gap-1.5">
-                <span class="rounded-sm border border-ring px-1 text-[10px] leading-4">ref</span>
-                reference version
-              </span>
-              <span>hover a bar for full statistics</span>
-            </div>
-            <div class="mt-4 grid gap-5">
-              {results.map((result: any) => (
-                <BenchCard result={result} />
-              ))}
-            </div>
-          </>
-        ) : (
-          <div class="mt-10 rounded-2xl border border-ring bg-surface-1 p-8 text-center text-sm text-ink-2">
-            No results yet. Trigger the <span class="font-mono">benchmarks</span> workflow to build d8, run the benches
-            under <span class="font-mono">bench/</span>, and publish the comparison here.
-          </div>
-        )
-      }
-
-      <footer class="mt-10 border-t border-grid pt-5 text-xs text-ink-muted">
-        <a
-          class="underline decoration-axis underline-offset-2 transition-colors hover:text-ink-2"
-          href={`https://github.com/${repository}`}
-        >
-          {repository}
-        </a>{' '}
-        · benchmarks live in <span class="font-mono">bench/</span> · powered by GitHub Actions
-      </footer>
-    </main>
-
-    <div
-      id="tooltip"
-      class="pointer-events-none fixed z-50 hidden max-w-xs rounded-lg border border-ring bg-surface-1 px-3 py-2 text-xs whitespace-pre-line text-ink-2 shadow-lg"
-      role="tooltip"
-    >
+    <div class="browser">
+      <nav id="groups" class="groups" aria-label="Benchmark groups"></nav>
+      <section id="results" class="results" aria-labelledby="group-title">
+        <div class="results-head">
+          <h2 id="group-title"></h2>
+          <p id="group-count" role="status"></p>
+        </div>
+        <p id="group-note" class="results-note"></p>
+        <ul id="cards" class="cards"></ul>
+      </section>
     </div>
+  </div>
 
-    <script>
-      const tooltip = document.getElementById('tooltip')!;
+  <dialog id="detail" aria-labelledby="detail-title">
+    <div class="detail-body">
+      <div class="detail-head">
+        <h2 id="detail-title"></h2>
+        <button id="detail-close" type="button">Close</button>
+      </div>
+      <p id="detail-meta" class="detail-meta"></p>
+      <ul id="detail-legend" class="legend"></ul>
+      <h3>Time per operation</h3>
+      <div id="detail-time" class="plot"></div>
+      <details>
+        <summary>Time by day as a table</summary>
+        <div id="detail-time-table"></div>
+      </details>
+      <h3>Peak memory of the process</h3>
+      <div id="detail-memory" class="plot"></div>
+      <details>
+        <summary>Memory by day as a table</summary>
+        <div id="detail-memory-table"></div>
+      </details>
+    </div>
+  </dialog>
+</Layout>
 
-      function move(event: MouseEvent) {
-        const pad = 12;
-        const rect = tooltip.getBoundingClientRect();
-        const x = Math.min(event.clientX + pad, window.innerWidth - rect.width - pad);
-        const y = Math.min(event.clientY + pad, window.innerHeight - rect.height - pad);
-        tooltip.style.left = `${Math.max(pad, x)}px`;
-        tooltip.style.top = `${Math.max(pad, y)}px`;
-      }
-
-      for (const el of document.querySelectorAll<HTMLElement>('[data-tip]')) {
-        el.addEventListener('mouseenter', (event) => {
-          tooltip.textContent = el.dataset.tip ?? '';
-          tooltip.classList.remove('hidden');
-          move(event);
-        });
-        el.addEventListener('mousemove', move);
-        el.addEventListener('mouseleave', () => tooltip.classList.add('hidden'));
-      }
-    </script>
-  </body>
-</html>
+<script>
+  import '../scripts/trends';
+</script>

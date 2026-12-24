@@ -21,20 +21,31 @@ Print the build and run plan that the benchmark configs resolve to:
 node scripts/plan.mjs --pretty
 ```
 
-Build the viewer, which is the command the benchmarks workflow runs:
+Run every case of the daily suite:
 
 ```sh
+node scripts/check-suite.mjs
+```
+
+Test and build the viewer with generated data:
+
+```sh
+node scripts/sample-db.mjs
+node scripts/export-web.mjs --db data/sample.sqlite
 cd web
+bun test
 bun run build
 ```
 
-Benchmarks run in GitHub Actions through `.github/workflows/bench.yml`, which
-builds `d8` for each requested version.
+Benchmarks run in GitHub Actions. `.github/workflows/daily.yml` measures the
+suite every day, and `.github/workflows/bench.yml` compares the versions named
+under `bench/`.
 
 ## Benchmarks
 
 Each benchmark is a folder under `bench/` with a `config.json` and the
-benchmark script. See the README for the version specs and the script format.
+benchmark script. Cases for the daily run live under `suite/`. See the README
+for the version specs and both script formats.
 
 ## Pull requests
 

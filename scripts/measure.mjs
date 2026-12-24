@@ -18,54 +18,16 @@
 // for results merged from them. Used to produce committed placeholder data
 // for local dev.
 
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, resolve } from 'node:path';
 
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const harnessPath = join(repoRoot, 'scripts', 'harness.js');
-const bunHarnessPath = join(repoRoot, 'scripts', 'harness-bun.js');
+import { arg } from './lib/args.mjs';
+import { flagsFor, repoRoot, runHarness, shuffled, stats } from './lib/runner.mjs';
 
 // Interleaved rounds per version. The reported stats pool the samples of all
 // rounds, so a disturbance during one round is outvoted by the others.
 const ROUNDS = 3;
-
-// Applied to every bench, so every version of every bench is measured under
-// the same deterministic memory behavior; performance.now still reports real
-// wall-clock time, so the measurement itself is not distorted.
-//
-// The fixed 64MB young generation, fixed heap growth, and disabled memory
-// reducer make the GC schedule deterministic (the same determinism
-// --predictable-gc-schedule provides, spelled out because V8 fatals when an
-// explicit flag contradicts that flag's implied 4MB semi-space). The 64MB
-// young generation is the load-bearing part: under the 4MB pin, an
-// allocation-heavy bench scavenges every couple of run() calls and scavenge
-// scheduling dominates the samples — array-alloc read 24-25% CV with a heavy
-// tail; at 64MB it reads 2.0-3.3% CV with mean and median aligned, and the
-// array-grow / array-fill / copy-within controls all sit at 0.9-3.3% CV
-// (measured on a real 15.2 d8, three runs per condition).
-//
-// --no-allocation-site-pretenuring pins allocations to the young generation.
-// Allocation-site feedback otherwise flips constructor allocations between
-// young and old space mid-measurement, which is bimodal by nature: run-to-run
-// medians spread 23% with pretenuring enabled and 1.5% without.
-const DEFAULT_D8_FLAGS = [
-  '--min-semi-space-size=64',
-  '--max-semi-space-size=64',
-  '--heap-growing-percent=30',
-  '--no-memory-reducer',
-  '--no-allocation-site-pretenuring',
-];
-
-function arg(name) {
-  const index = process.argv.indexOf(name);
-  if (index === -1 || index + 1 >= process.argv.length) {
-    throw new Error(`missing required argument ${name}`);
-  }
-  return process.argv[index + 1];
-}
 
 const planPath = arg('--plan');
 const benchName = arg('--bench');
@@ -89,50 +51,7 @@ const versions = bench.versions.map((spec) => {
 const benchFile = resolve(repoRoot, bench.dir, bench.bench);
 // Default flags plus any per-bench "d8Flags" from the config, passed before
 // the harness script.
-const d8Flags = [...DEFAULT_D8_FLAGS, ...(Array.isArray(bench.d8Flags) ? bench.d8Flags : [])];
-
-function flagsFor(version) {
-  return version.kind === 'bun' ? [] : d8Flags;
-}
-
-function runOnce(version) {
-  const isBun = version.kind === 'bun';
-  const bin = join(d8Root, `d8-${version.key}`, isBun ? 'bun' : 'd8');
-  const output = execFileSync(bin, [...flagsFor(version), isBun ? bunHarnessPath : harnessPath, '--', benchFile], {
-    encoding: 'utf8',
-    timeout: 15 * 60_000,
-    maxBuffer: 16 * 1024 * 1024,
-  });
-  const line = output
-    .split('\n')
-    .reverse()
-    .find((l) => l.startsWith('V8BENCH_RESULT '));
-  if (!line) {
-    throw new Error(`no V8BENCH_RESULT line in d8 output:\n${output}`);
-  }
-  const result = JSON.parse(line.slice('V8BENCH_RESULT '.length));
-  if (result.error) {
-    throw new Error(`harness reported an error; ${result.error}`);
-  }
-  return result;
-}
-
-function stats(values) {
-  const sorted = values.slice().sort((a, b) => a - b);
-  const mean = sorted.reduce((sum, v) => sum + v, 0) / sorted.length;
-  const half = Math.floor(sorted.length / 2);
-  const median = sorted.length % 2 === 0 ? (sorted[half - 1] + sorted[half]) / 2 : sorted[half];
-  const variance = sorted.reduce((sum, v) => sum + (v - mean) ** 2, 0) / sorted.length;
-  const stddev = Math.sqrt(variance);
-  return {
-    mean,
-    median,
-    stddev,
-    min: sorted[0],
-    max: sorted[sorted.length - 1],
-    cv: mean === 0 ? 0 : stddev / mean,
-  };
-}
+const d8Flags = Array.isArray(bench.d8Flags) ? bench.d8Flags : [];
 
 const meta = {
   measuredAt: new Date().toISOString(),
@@ -152,16 +71,12 @@ mkdirSync(outDir, { recursive: true });
 const collected = new Map(versions.map((v) => [v.spec, { samples: [], inners: [], roundMedians: [], d8Version: null }]));
 const failed = new Map();
 for (let round = 1; round <= ROUNDS; round++) {
-  const order = versions.slice();
-  for (let i = order.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [order[i], order[j]] = [order[j], order[i]];
-  }
+  const order = shuffled(versions);
   console.log(`${bench.name}; round ${round} order; ${order.map((v) => v.spec).join(' -> ')}`);
   for (const version of order) {
     if (failed.has(version.spec)) continue;
     try {
-      const result = runOnce(version);
+      const result = runHarness(d8Root, version, flagsFor(version, d8Flags), benchFile);
       const entry = collected.get(version.spec);
       entry.samples.push(...result.samples);
       entry.inners.push(result.innerIterations);
@@ -190,7 +105,7 @@ for (const version of versions) {
     source: version.source,
     sha: version.sha,
     d8Version: entry.d8Version,
-    d8Flags: flagsFor(version),
+    d8Flags: flagsFor(version, d8Flags),
     rounds: ROUNDS,
     innerIterations: innerSorted[Math.floor(innerSorted.length / 2)],
     innerIterationsPerRound: entry.inners,
