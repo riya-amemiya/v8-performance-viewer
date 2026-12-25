@@ -1,0 +1,91 @@
+---
+import DataStates from '../components/DataStates.astro';
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout
+  title="Builds, V8 Performance Viewer"
+  description="How bundlers, minifiers, and CSS tools change the speed of the code they emit"
+  current="builds"
+>
+  <div class="page-head">
+    <h1>What does a build do to speed?</h1>
+    <p>
+      The same programs run before the build and after each tool has rewritten them. Every number divides the built code
+      by its source, so above 1.00× the build made it slower. Select a number to read the emitted code.
+    </p>
+  </div>
+  <DataStates />
+
+  <div id="app" hidden>
+    <section aria-labelledby="slowdowns-title">
+      <div class="results-head">
+        <h2 id="slowdowns-title">Slowest builds</h2>
+        <p id="slowdowns-count"></p>
+      </div>
+      <p class="results-note">Each build appears once, on the runtime where it loses the most.</p>
+      <div class="table-scroll" tabindex="0" role="region" aria-labelledby="slowdowns-title">
+        <table id="slowdowns" class="data-table"></table>
+      </div>
+    </section>
+
+    <section class="scaling" aria-labelledby="scripts-title">
+      <h2 id="scripts-title">JavaScript</h2>
+      <form class="controls" onsubmit="return false">
+        <label class="select-field">Runtime <select id="runtime"></select></label>
+        <fieldset>
+          <legend>Measure</legend>
+          <label><input type="radio" name="metric" value="time" checked /><span>Time</span></label>
+          <label><input type="radio" name="metric" value="memory" /><span>Peak memory</span></label>
+        </fieldset>
+        <p class="matrix-key" aria-hidden="true">
+          <span>0.50× better</span><span class="matrix-ramp"></span><span>2.00× worse</span>
+        </p>
+      </form>
+      <div class="table-scroll" tabindex="0" role="region" aria-labelledby="scripts-title">
+        <table id="scripts" class="matrix build-matrix"></table>
+      </div>
+    </section>
+
+    <section class="scaling" aria-labelledby="styles-title">
+      <h2 id="styles-title">CSS in Chrome</h2>
+      <p>
+        Parse reads the text into a style sheet. Match attaches the sheet and computes the styles of the whole page.
+      </p>
+      <div class="table-scroll" tabindex="0" role="region" aria-labelledby="styles-title">
+        <table id="styles" class="matrix build-matrix"></table>
+      </div>
+    </section>
+  </div>
+
+  <dialog id="detail" aria-labelledby="detail-title">
+    <div class="detail-body">
+      <div class="detail-head">
+        <h2 id="detail-title"></h2>
+        <button id="detail-close" type="button">Close</button>
+      </div>
+      <p id="detail-meta" class="detail-meta"></p>
+      <ul id="detail-legend" class="legend"></ul>
+      <h3>Time relative to the source</h3>
+      <div id="detail-time" class="plot"></div>
+      <details>
+        <summary>Time by day as a table</summary>
+        <div id="detail-time-table"></div>
+      </details>
+      <div class="build-code">
+        <section aria-labelledby="source-title">
+          <h3 id="source-title">Source</h3>
+          <pre id="detail-source" tabindex="0"></pre>
+        </section>
+        <section aria-labelledby="output-title">
+          <h3 id="output-title">Emitted code</h3>
+          <pre id="detail-output" tabindex="0"></pre>
+        </section>
+      </div>
+    </div>
+  </dialog>
+</Layout>
+
+<script>
+  import '../scripts/builds';
+</script>

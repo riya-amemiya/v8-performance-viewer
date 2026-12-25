@@ -26,6 +26,18 @@ updates:
         patterns:
           - "*"
 
+  - package-ecosystem: "bun"
+    directory: "/builds"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    groups:
+      builds:
+        patterns:
+          - "*"
+
   # v8 submodule pin.
   - package-ecosystem: "gitsubmodule"
     directory: "/"

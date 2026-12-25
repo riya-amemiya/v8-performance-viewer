@@ -9,5 +9,6 @@
     { "id": "bun15", "label": "Bun 1.5.x", "spec": "bun@1.5.x" },
     { "id": "node24", "label": "Node 24.x", "spec": "node@24.x" },
     { "id": "bun14", "label": "Bun 1.4.x", "spec": "bun@1.4.x" }
-  ]
+  ],
+  "browser": { "id": "chrome", "label": "Chrome stable", "spec": "stable" }
 }

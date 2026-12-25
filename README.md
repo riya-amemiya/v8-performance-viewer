@@ -2,11 +2,14 @@
 
 Measure JavaScript engines every day and follow their speed and memory use on the web.
 
-The repository holds two kinds of benchmarks.
+The repository holds three kinds of benchmarks.
 
 - `suite/` holds about 1,400 cases, most of them for arrays. Together with the folders under
   `bench/` they run every day on V8 HEAD, Node 24.x and 26.x, and Bun 1.4.x and 1.5.x. The
   results go into a SQLite database, and the viewer draws them as daily trends.
+- `builds/` holds small programs and style sheets, and pipelines of bundlers, minifiers, and CSS
+  tools. The daily run measures each program before the build and after every pipeline, so the
+  viewer shows which tool emits code that runs slower than its source.
 - `bench/` holds benchmarks for individual V8 patches. Each names two or more versions, and the
   viewer draws one bar per version, measured against the first one (the reference).
 
@@ -22,12 +25,18 @@ suite/                  cases of the daily run
   config.json           runtimes, sampling, and shard count
   lib.js                defineSuite, array builders for each elements kind
   array/, typed-array/, core/
+builds/
+  package.json          exact versions of the build tools
+  cases/, styles/       the programs and style sheets before the build
+  pipelines.mjs         the tools of each pipeline and the cases it cannot build
+  build.mjs             writes builds/out and checks that every program still returns the same value
 bench/<name>/           one benchmark per folder
   config.json           which versions to compare and which script to run
   <bench script>.js     the benchmark itself
 scripts/
   plan-daily.mjs        resolves the runtimes and splits the daily run into shards
   measure-daily.mjs     measures time and peak memory of one shard on every runtime
+  measure-styles.mjs    measures the built style sheets in Chrome
   record.mjs            writes measurements and comparisons into the SQLite database
   export-web.mjs        writes the JSON files the viewer reads
   data-branch.sh        pulls and pushes the database on the bench-data branch
@@ -48,18 +57,20 @@ web/                    Astro + Tailwind CSS viewer (bun)
 ## Daily run
 
 `.github/workflows/daily.yml` starts at 00:37 UTC (09:37 JST), on `workflow_dispatch`, and on
-pushes to `main` touching `suite/`.
+pushes to `main` touching `suite/` or `builds/`.
 
 1. `plan` resolves each entry of `suite/config.json`. `head` is the newest commit of upstream
    V8, and `node@24.x` or `bun@1.5.x` is the newest matching release.
 2. `runtimes` builds `d8` and downloads the releases. A runtime that fails here is left out of
    the run, and the others are still measured.
-3. `measure` runs the shards in parallel. A shard measures all runtimes of a case on the same
+3. `builds` runs every pipeline over `builds/`, and `styles` measures the style sheets in the
+   runner's Chrome.
+4. `measure` runs the shards in parallel. A shard measures all runtimes of a case on the same
    runner, each in a fresh process, in a shuffled order that repeats over three rounds.
-4. `record` adds the run to the database and pushes it to the `bench-data` branch. The branch
+5. `record` adds the run to the database and pushes it to the `bench-data` branch. The branch
    has a single commit holding `history.sqlite.gz`. Each run also keeps the database as an
    artifact for 90 days.
-5. `deploy` exports the database and publishes the viewer.
+6. `deploy` exports the database and publishes the viewer.
 
 Time is the median over all samples. d8 and Node run with the V8 flags described below, and Bun
 runs with its defaults. Peak memory is the peak resident set size (`VmHWM`) of a separate process
@@ -105,6 +116,26 @@ defineSuite({ category: 'array', group: 'search', title: 'Search' }, (add) => {
 
 The timed function returns a value derived from the work. `node scripts/check-suite.mjs` runs
 every case in Node.
+
+### Adding a build case or pipeline
+
+Add a folder under `builds/cases/` whose `index.js` assigns `globalThis.run`, a function that
+returns a value derived from the work, and name the folder in `builds/cases.mjs`. A pipeline is an
+entry in `builds/pipelines.mjs` with the tools it uses and a function from source to output.
+
+```sh
+cd builds
+bun install
+node build.mjs
+```
+
+The speed of the tools themselves is not measured. The source runs as separate unbundled modules.
+A style sheet has two measurements. `parse` reads the text into a `CSSStyleSheet`, and `match`
+attaches the sheet and computes the styles of a page.
+
+```sh
+node scripts/measure-styles.mjs --chrome google-chrome --out measurements
+```
 
 ## Adding a benchmark
 

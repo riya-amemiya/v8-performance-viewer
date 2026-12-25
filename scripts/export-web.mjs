@@ -3,7 +3,9 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
+import { pipelines, stylePipelines } from '../builds/pipelines.mjs';
 import { arg } from './lib/args.mjs';
+import { describePipelines, loadStyleBenches, readSource, SOURCE } from './lib/builds.mjs';
 import { openDb } from './lib/db.mjs';
 import { repoRoot } from './lib/runner.mjs';
 import { loadDailyBenches, suiteConfig } from './lib/suite.mjs';
@@ -31,7 +33,6 @@ const versionsByRun = Map.groupBy(
   ({ run_id }) => run_id,
 );
 const cpus = db.prepare('SELECT id, model FROM cpus ORDER BY id').all();
-const runtimeIndex = new Map(suiteConfig.runtimes.map(({ id }, index) => [id, index]));
 const cpuIndex = new Map(cpus.map(({ id }, index) => [id, index]));
 const dayIndex = new Map(runs.map(({ id }, index) => [id, index]));
 const measurementsOf = db.prepare(
@@ -39,12 +40,16 @@ const measurementsOf = db.prepare(
    JOIN benches ON benches.id = bench_id JOIN runtimes ON runtimes.id = runtime_id WHERE benches.name = ?`,
 );
 
-function seriesOf(name) {
-  const empty = () => suiteConfig.runtimes.map(() => runs.map(() => null));
+const indexOf = (runtimes) => new Map(runtimes.map(({ id }, index) => [id, index]));
+const runtimeIndex = indexOf(suiteConfig.runtimes);
+
+function seriesOf(name, runtimes = suiteConfig.runtimes) {
+  const positions = indexOf(runtimes);
+  const empty = () => runtimes.map(() => runs.map(() => null));
   const series = { time: empty(), memory: empty(), cpu: runs.map(() => null) };
   for (const { run_id, slug, ops_median, peak_rss_bytes, cpu_id } of measurementsOf.all(name)) {
     const day = dayIndex.get(run_id);
-    const runtime = runtimeIndex.get(slug);
+    const runtime = positions.get(slug);
     if (day === undefined || runtime === undefined) continue;
     series.time[runtime][day] = rounded(1e9 / ops_median);
     series.memory[runtime][day] = peak_rss_bytes === null ? null : rounded(peak_rss_bytes);
@@ -67,49 +72,93 @@ function moversOf(name, { time }) {
 const magnitude = (change) => Math.abs(Math.log1p(change));
 
 const recorded = new Set(db.prepare('SELECT name FROM benches').all().map(({ name }) => name));
-const benches = loadDailyBenches('')
+const { build: buildBenches = [], ...others } = Object.groupBy(
+  loadDailyBenches('')
+    .filter(({ name }) => recorded.has(name))
+    .map((bench) => ({ ...bench, series: seriesOf(bench.name) })),
+  ({ category }) => category,
+);
+const benches = Object.values(others).flat();
+const styleBenches = loadStyleBenches()
   .filter(({ name }) => recorded.has(name))
-  .map((bench) => ({ ...bench, series: seriesOf(bench.name) }));
+  .map((bench) => ({ ...bench, series: seriesOf(bench.name, [suiteConfig.browser]) }));
 const grouped = Map.groupBy(benches, ({ group }) => group);
+const builtGroups = Map.groupBy([...buildBenches, ...styleBenches], ({ group }) => group);
 
 rmSync(outDir, { recursive: true, force: true });
 mkdirSync(join(outDir, 'series'), { recursive: true });
-for (const [group, members] of grouped) {
+mkdirSync(join(outDir, 'outputs'), { recursive: true });
+for (const [group, members] of [...grouped, ...builtGroups]) {
   writeFileSync(
     join(outDir, 'series', `${group}.json`),
     JSON.stringify(Object.fromEntries(members.map(({ name, series }) => [name, series]))),
   );
 }
 
+const outputOf = db.prepare(
+  `SELECT code FROM run_outputs JOIN outputs ON outputs.id = output_id JOIN benches ON benches.id = bench_id
+   WHERE benches.name = ? ORDER BY run_id DESC LIMIT 1`,
+);
+for (const [group, members] of builtGroups) {
+  writeFileSync(
+    join(outDir, 'outputs', `${group}.json`),
+    JSON.stringify(
+      Object.fromEntries(members.map((bench) => [bench.variant, bench.variant === SOURCE ? readSource(bench) : (outputOf.get(bench.name)?.code ?? null)])),
+    ),
+  );
+}
+
+const sample = db.prepare("SELECT value FROM meta WHERE key = 'sample'").get() !== undefined;
+const describeBench = ({ name, group, label, method, kind, variant, size, file, series }) => ({
+  name,
+  group,
+  label,
+  method,
+  kind,
+  variant,
+  size,
+  file,
+  time: series.time.map(lastOf),
+  memory: series.memory.map(lastOf),
+});
+const describeDays = (runtimes) =>
+  runs.map(({ id, measured_on, commit_sha, github_run_id }) => ({
+    date: measured_on,
+    commit: commit_sha,
+    run: github_run_id,
+    versions: runtimes.map((runtime) => {
+      const found = versionsByRun.get(id)?.find(({ slug }) => slug === runtime.id);
+      return found ? { resolved: found.resolved, sha: found.sha, version: found.version } : null;
+    }),
+  }));
+const toolsByRun = Map.groupBy(db.prepare('SELECT run_id, name, version FROM run_tools').all(), ({ run_id }) => run_id);
+const describeBuilds = (runtimes, members, known) => ({
+  runtimes: runtimes.map(({ id, label }) => ({ id, label })),
+  days: describeDays(runtimes),
+  pipelines: describePipelines(known),
+  benches: members.map(describeBench),
+});
+
+writeFileSync(
+  join(outDir, 'builds.json'),
+  JSON.stringify({
+    sample,
+    cpus: cpus.map(({ model }) => model),
+    tools: runs.map(({ id }) => Object.fromEntries((toolsByRun.get(id) ?? []).map(({ name, version }) => [name, version]))),
+    scripts: describeBuilds(suiteConfig.runtimes, buildBenches, pipelines),
+    styles: describeBuilds([suiteConfig.browser], styleBenches, stylePipelines),
+  }),
+);
 writeFileSync(
   join(outDir, 'site.json'),
   JSON.stringify({
-    sample: db.prepare("SELECT value FROM meta WHERE key = 'sample'").get() !== undefined,
+    sample,
     baseline: runtimeIndex.get(suiteConfig.baseline),
     runtimes: suiteConfig.runtimes.map(({ id, label }) => ({ id, label })),
     cpus: cpus.map(({ model }) => model),
-    days: runs.map(({ id, measured_on, commit_sha, github_run_id }) => ({
-      date: measured_on,
-      commit: commit_sha,
-      run: github_run_id,
-      versions: suiteConfig.runtimes.map((runtime) => {
-        const found = versionsByRun.get(id)?.find(({ slug }) => slug === runtime.id);
-        return found ? { resolved: found.resolved, sha: found.sha, version: found.version } : null;
-      }),
-    })),
+    days: describeDays(suiteConfig.runtimes),
     groups: [...grouped].map(([id, [{ category, title }]]) => ({ id, category, title })),
-    benches: benches.map(({ name, group, label, method, kind, variant, size, file, series }) => ({
-      name,
-      group,
-      label,
-      method,
-      kind,
-      variant,
-      size,
-      file,
-      time: series.time.map(lastOf),
-      memory: series.memory.map(lastOf),
-    })),
+    benches: benches.map(describeBench),
     movers: benches
       .flatMap(({ name, series }) => moversOf(name, series))
       .filter(({ change }) => magnitude(change) >= magnitude(MOVER_THRESHOLD))
@@ -127,4 +176,4 @@ writeFileSync(
   ),
 );
 db.close();
-console.log(`exported ${benches.length} benches over ${runs.length} days to ${outDir}`);
+console.log(`exported ${benches.length + buildBenches.length + styleBenches.length} benches over ${runs.length} days to ${outDir}`);

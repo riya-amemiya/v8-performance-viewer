@@ -13,11 +13,12 @@ if (benches.length === 0) {
 }
 
 const runtimes = suiteConfig.runtimes.map((runtime) => ({ ...runtime, version: resolveVersion(runtime.spec) }));
-const shardCount = Math.min(suiteConfig.shards, benches.length);
+const units = [...Map.groupBy(benches, ({ category, group, name }) => (category === 'build' ? group : name)).values()];
+const shardCount = Math.min(suiteConfig.shards, units.length);
 const plan = {
   startedAt: new Date().toISOString(),
   runtimes,
-  shards: Array.from({ length: shardCount }, (_, shard) => benches.filter((_bench, index) => index % shardCount === shard)),
+  shards: Array.from({ length: shardCount }, (_, shard) => units.filter((_unit, index) => index % shardCount === shard).flat()),
 };
 
 writeFileSync(arg('--out'), JSON.stringify(plan, null, 2));

@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - "suite/**"
+      - "builds/**"
       - ".github/workflows/daily.yml"
 
 permissions:
@@ -42,8 +43,50 @@ jobs:
     with:
       versions: ${{ needs.plan.outputs.versions }}
 
+  builds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+
+      - name: Install the build tools
+        working-directory: builds
+        run: bun install --frozen-lockfile
+
+      - name: Build every program with every pipeline
+        run: node builds/build.mjs
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: builds
+          path: builds/out
+          if-no-files-found: error
+
+  styles:
+    needs: builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: builds
+          path: builds/out
+
+      - name: Measure every style sheet in Chrome
+        run: node scripts/measure-styles.mjs --out measurements
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: daily-styles
+          path: measurements
+          if-no-files-found: error
+
   measure:
-    needs: [plan, runtimes]
+    needs: [plan, runtimes, builds]
     if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -64,6 +107,12 @@ jobs:
           pattern: d8-*
           path: d8-bin
 
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: builds
+          path: builds/out
+
       - name: Measure every runtime
         env:
           SHARD: ${{ matrix.shard }}
@@ -78,7 +127,7 @@ jobs:
           if-no-files-found: error
 
   record:
-    needs: [plan, measure]
+    needs: [plan, measure, styles]
     if: ${{ !cancelled() && needs.plan.result == 'success' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
@@ -97,6 +146,12 @@ jobs:
         with:
           pattern: daily-*
           path: measurements
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: builds
+          path: builds/out
 
       - name: Record the measurements in the history database
         run: |
