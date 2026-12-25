@@ -3,7 +3,7 @@ defineSuite({ category: 'collection', group: 'collections', title: 'Map, Set, We
 
   for (const kind of ['smi', 'string', 'object']) {
     const keys = makeArray(`packed-${kind}`, size);
-    add({ method: 'Map set', kind, size }, () => () => {
+    add({ method: 'Map set', kind, size, issues: kind === 'smi' ? ['RIY-413'] : [] }, () => () => {
       const map = new Map();
       for (let i = 0; i < size; i++) map.set(keys[i], i);
       return map.size;
@@ -16,7 +16,7 @@ defineSuite({ category: 'collection', group: 'collections', title: 'Map, Set, We
         return sum;
       };
     });
-    add({ method: 'Set add', kind, size }, () => () => {
+    add({ method: 'Set add', kind, size, issues: kind === 'smi' ? ['RIY-413'] : [] }, () => () => {
       const set = new Set();
       for (let i = 0; i < size; i++) set.add(keys[i]);
       return set.size;
@@ -30,7 +30,7 @@ defineSuite({ category: 'collection', group: 'collections', title: 'Map, Set, We
       };
     });
   }
-  add({ method: 'Map iterate', variant: 'for of', size }, () => {
+  add({ method: 'Map iterate', variant: 'for of', size, issues: ['RIY-453'] }, () => {
     const map = new Map(makeArray('packed-smi', size).map((i) => [i, i]));
     return () => {
       let sum = 0;
@@ -49,7 +49,7 @@ defineSuite({ category: 'collection', group: 'collections', title: 'Map, Set, We
     };
   });
   for (const method of ['union', 'intersection', 'difference', 'isSubsetOf']) {
-    add({ method: `Set ${method}`, kind: 'smi', size }, () => {
+    add({ method: `Set ${method}`, kind: 'smi', size, issues: method === 'intersection' ? ['RIY-226'] : [] }, () => {
       const left = new Set(makeArray('packed-smi', size));
       const right = new Set(makeArray('packed-smi', size, (i) => i + size / 2));
       return () => left[method](right) !== null;

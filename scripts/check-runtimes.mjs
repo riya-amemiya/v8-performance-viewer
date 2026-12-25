@@ -22,13 +22,14 @@ async function drain() {
     const { bench, runtime } = next;
     const { bin, harness } = commandFor(d8Root, runtime.version);
     try {
-      await promisify(execFile)(bin, [
+      const { stdout } = await promisify(execFile)(bin, [
         ...flagsFor(runtime.version, bench.d8Flags),
         harness,
         '--',
         targetOf(bench),
         JSON.stringify(jobFor(bench, config)),
       ], { timeout: 60_000 });
+      if (!stdout.includes('V8BENCH_RESULT ')) throw new Error('no V8BENCH_RESULT line');
     } catch (error) {
       const output = `${error.stdout ?? ''}${error.stderr ?? ''}`.trim() || String(error);
       failures.push(`${bench.name}; ${runtime.label}; ${output.split('\n')[0].slice(0, 200)}`);

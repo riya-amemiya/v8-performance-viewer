@@ -10,7 +10,7 @@ defineSuite({ category: 'array', group: 'iteration', title: 'Iteration' }, (add)
         return hits;
       };
     });
-    add({ method: 'for of', kind, size }, () => {
+    add({ method: 'for of', kind, size, issues: ['RIY-453'] }, () => {
       const a = makeArray(kind, size);
       return () => {
         let hits = 0;
@@ -39,7 +39,7 @@ defineSuite({ category: 'array', group: 'iteration', title: 'Iteration' }, (add)
         return hits;
       };
     });
-    add({ method: 'entries', kind, size }, () => {
+    add({ method: 'entries', kind, size, issues: ['RIY-453'] }, () => {
       const a = makeArray(kind, size);
       return () => {
         let total = 0;
@@ -47,7 +47,7 @@ defineSuite({ category: 'array', group: 'iteration', title: 'Iteration' }, (add)
         return total;
       };
     });
-    add({ method: 'keys', kind, size }, () => {
+    add({ method: 'keys', kind, size, issues: ['RIY-453'] }, () => {
       const a = makeArray(kind, size);
       return () => {
         let total = 0;

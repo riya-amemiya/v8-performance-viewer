@@ -12,6 +12,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   object: 'Objects',
   collection: 'Collections',
   language: 'Language',
+  issue: 'V8 issues',
   patches: 'V8 patches',
 };
 const CHANGES = 'changes';

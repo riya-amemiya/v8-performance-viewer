@@ -21,7 +21,7 @@ defineSuite({ category: 'array', group: 'write', title: 'Element writes and prop
         return a.length;
       };
     });
-    add({ method: 'in operator', kind, size }, () => {
+    add({ method: 'in operator', kind, size, issues: ['RIY-352'] }, () => {
       const a = makeArray(kind, size);
       return () => {
         let hits = 0;

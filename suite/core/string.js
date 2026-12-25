@@ -13,7 +13,7 @@ defineSuite({ category: 'string', group: 'methods', title: 'Strings and regular 
     return () => `${user.name} is ${user.age} years old`.length;
   });
   add({ method: 'split', variant: 'space' }, () => () => text.split(' ').length);
-  add({ method: 'split', variant: 'characters' }, () => () => text.split('').length);
+  add({ method: 'split', variant: 'characters', issues: ['RIY-374'] }, () => () => text.split('').length);
   add({ method: 'indexOf', variant: 'miss' }, () => () => text.indexOf('missing'));
   add({ method: 'includes', variant: 'last word' }, () => () => text.includes(words.at(-1)));
   add({ method: 'replaceAll', variant: 'string' }, () => () => text.replaceAll('word', 'term').length);
@@ -32,7 +32,7 @@ defineSuite({ category: 'string', group: 'methods', title: 'Strings and regular 
     for (let i = 0; i < text.length; i++) hash = (hash * 31 + text.charCodeAt(i)) | 0;
     return hash;
   });
-  add({ method: 'for of', variant: 'two-byte' }, () => () => {
+  add({ method: 'for of', variant: 'two-byte', issues: ['RIY-453'] }, () => () => {
     let count = 0;
     for (const character of unicode) if (character !== ' ') count++;
     return count;

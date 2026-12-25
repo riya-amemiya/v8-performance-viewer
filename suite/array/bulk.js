@@ -2,12 +2,13 @@ defineSuite({ category: 'array', group: 'bulk', title: 'Fill, copyWithin, revers
   const size = 1000;
 
   for (const kind of ELEMENT_KINDS) {
-    add({ method: 'fill', kind, size }, () => {
+    const fillIssues = kind.endsWith('smi') ? ['RIY-409'] : kind.endsWith('double') ? ['RIY-386'] : ['RIY-355'];
+    add({ method: 'fill', kind, size, issues: fillIssues }, () => {
       const a = makeArray(kind, size);
       const value = elementOf(kind, 3);
       return () => a.fill(value).length;
     });
-    add({ method: 'copyWithin', kind, size }, () => {
+    add({ method: 'copyWithin', kind, size, issues: ['RIY-340'] }, () => {
       const a = makeArray(kind, size);
       return () => a.copyWithin(0, size / 2).length;
     });

@@ -5,7 +5,7 @@ defineSuite({ category: 'array', group: 'create', title: 'Create' }, (add) => {
   add({ method: 'literal', kind: 'packed-double', size: 8 }, () => () => [1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5]);
   add({ method: 'literal', kind: 'packed-object', size: 4 }, () => () => [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }]);
   add({ method: 'literal', kind: 'packed-smi', variant: 'empty', size: 0 }, () => () => []);
-  add({ method: 'Array.of', kind: 'packed-smi', size: 8 }, () => () => Array.of(1, 2, 3, 4, 5, 6, 7, 8));
+  add({ method: 'Array.of', kind: 'packed-smi', size: 8, issues: ['RIY-364', 'RIY-404'] }, () => () => Array.of(1, 2, 3, 4, 5, 6, 7, 8));
   add({ method: 'new Array', kind: 'holey-smi', variant: 'unfilled', size }, () => () => new Array(size).length);
   add({ method: 'new Array fill', kind: 'holey-smi', size }, () => () => new Array(size).fill(0).length);
   add({ method: 'new Array fill', kind: 'holey-double', size }, () => () => new Array(size).fill(0.5).length);
@@ -62,7 +62,7 @@ defineSuite({ category: 'array', group: 'create', title: 'Create' }, (add) => {
   });
   add({ method: 'new Array', kind: 'packed-smi', variant: 'elements as arguments', size: 8 }, () => () => new Array(1, 2, 3, 4, 5, 6, 7, 8).length);
   add({ method: 'Array.apply', variant: 'length object', size }, () => () => Array.apply(null, { length: size }).length);
-  add({ method: 'Array.from', variant: 'array-like object', size }, () => {
+  add({ method: 'Array.from', variant: 'array-like object', size, issues: ['RIY-364', 'RIY-390'] }, () => {
     const arrayLike = { length: size };
     for (let i = 0; i < size; i++) arrayLike[i] = i;
     return () => Array.from(arrayLike).length;
@@ -81,7 +81,9 @@ defineSuite({ category: 'array', group: 'create', title: 'Create' }, (add) => {
   });
   for (const length of [16, 100000]) {
     add({ method: 'new Array fill', kind: 'holey-smi', size: length }, () => () => new Array(length).fill(0).length);
-    add({ method: 'Array.from', variant: 'length and mapper', size: length }, () => () => Array.from({ length }, (_, i) => i).length);
+    add({ method: 'Array.from', variant: 'length and mapper', size: length, issues: length === 16 ? ['RIY-404'] : [] }, () => () =>
+      Array.from({ length }, (_, i) => i).length,
+    );
   }
   add({ method: 'Array.isArray', kind: 'packed-smi' }, () => {
     const candidates = [[], {}, 'text', 1, null, new Uint8Array(1), [1], new Set()];

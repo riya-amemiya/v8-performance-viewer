@@ -3,7 +3,8 @@ defineSuite({ category: 'array', group: 'search', title: 'Search' }, (add) => {
 
   for (const kind of [...ELEMENT_KINDS, 'dictionary-smi']) {
     for (const method of ['indexOf', 'lastIndexOf', 'includes']) {
-      add({ method, kind, variant: 'miss', size }, () => {
+      const issues = method === 'lastIndexOf' && kind !== 'dictionary-smi' ? ['RIY-345', 'RIY-387'] : [];
+      add({ method, kind, variant: 'miss', size, issues }, () => {
         const a = makeArray(kind, size);
         const target = absentFrom(kind);
         return () => a[method](target);
@@ -68,7 +69,7 @@ defineSuite({ category: 'array', group: 'search', title: 'Search' }, (add) => {
     const a = makeArray('packed-double', size);
     return () => a.includes(NaN);
   });
-  add({ method: 'includes', kind: 'holey-smi', variant: 'undefined in hole', size }, () => {
+  add({ method: 'includes', kind: 'holey-smi', variant: 'undefined in hole', size, issues: ['RIY-398'] }, () => {
     const a = makeArray('packed-smi', size);
     delete a[size - 2];
     return () => a.includes(undefined);

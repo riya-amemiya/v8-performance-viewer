@@ -35,7 +35,8 @@ defineSuite({ category: 'array', group: 'values', title: 'Element values' }, (ad
 
   for (const [method, operation] of Object.entries(operations)) {
     for (const [variant, [valueAt, absent]] of Object.entries(values)) {
-      add({ method, variant, size }, () => {
+      const issues = variant === 'BigInts' && method.endsWith('miss') ? ['RIY-397'] : [];
+      add({ method, variant, size, issues }, () => {
         const a = makeArray('packed-any', size, valueAt);
         return () => operation(a, absent);
       });

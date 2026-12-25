@@ -14,7 +14,7 @@ defineSuite({ category: 'array', group: 'sort', title: 'Sort' }, (add) => {
       const source = shuffledArray(kind, size);
       return () => source.slice().sort(compare).length;
     });
-    add({ method: 'toSorted', kind, variant: 'comparator', size }, () => {
+    add({ method: 'toSorted', kind, variant: 'comparator', size, issues: ['packed-smi', 'packed-double'].includes(kind) ? ['RIY-346'] : [] }, () => {
       const source = shuffledArray(kind, size);
       return () => source.toSorted((a, b) => (a === undefined ? 1 : b === undefined ? -1 : compare(a, b))).length;
     });
@@ -56,7 +56,7 @@ defineSuite({ category: 'array', group: 'sort', title: 'Sort' }, (add) => {
     }
   }
   for (const kind of ['packed-smi', 'packed-double', 'packed-string']) {
-    add({ method: 'toSorted', kind, variant: 'default order', size }, () => {
+    add({ method: 'toSorted', kind, variant: 'default order', size, issues: kind === 'packed-double' ? ['RIY-346'] : [] }, () => {
       const source = shuffledArray(kind, size);
       return () => source.toSorted().length;
     });

@@ -18,7 +18,7 @@ defineSuite({ category: 'array', group: 'splice', title: 'Splice' }, (add) => {
       });
     }
   }
-  add({ method: 'splice', kind: 'packed-smi', variant: 'insert 100', size }, () => {
+  add({ method: 'splice', kind: 'packed-smi', variant: 'insert 100', size, issues: ['RIY-350'] }, () => {
     const source = makeArray('packed-smi', size);
     const inserted = makeArray('packed-smi', 100);
     return () => {

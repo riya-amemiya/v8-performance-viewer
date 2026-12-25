@@ -2,7 +2,7 @@ defineSuite({ category: 'array', group: 'convert', title: 'Convert to and from a
   const size = 1000;
 
   for (const kind of ELEMENT_KINDS) {
-    add({ method: 'new Set', kind, size }, () => {
+    add({ method: 'new Set', kind, size, issues: ['RIY-225', 'RIY-437'] }, () => {
       const a = makeArray(kind, size);
       return () => new Set(a).size;
     });
@@ -49,7 +49,7 @@ defineSuite({ category: 'array', group: 'convert', title: 'Convert to and from a
     });
   }
 
-  add({ method: 'new Map', variant: 'entry pairs', size }, () => {
+  add({ method: 'new Map', variant: 'entry pairs', size, issues: ['RIY-225', 'RIY-437'] }, () => {
     const pairs = makeArray('packed-smi', size, (i) => [i, i]);
     return () => new Map(pairs).size;
   });

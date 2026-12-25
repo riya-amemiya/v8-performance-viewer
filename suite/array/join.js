@@ -2,7 +2,7 @@ defineSuite({ category: 'array', group: 'join', title: 'Join and serialize' }, (
   const size = 1000;
 
   for (const kind of [...ELEMENT_KINDS, 'dictionary-smi']) {
-    add({ method: 'join', kind, size }, () => {
+    add({ method: 'join', kind, size, issues: kind === 'packed-string' ? ['RIY-343'] : [] }, () => {
       const a = makeArray(kind, size);
       return () => a.join(',').length;
     });

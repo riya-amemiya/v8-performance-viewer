@@ -30,7 +30,7 @@ defineSuite({ category: 'array', group: 'transform', title: 'Transform and reduc
     ['none', () => false],
     ['all', () => true],
   ]) {
-    add({ method: 'filter', kind: 'packed-smi', variant, size }, () => {
+    add({ method: 'filter', kind: 'packed-smi', variant, size, issues: variant === 'all' ? ['RIY-392'] : [] }, () => {
       const a = makeArray('packed-smi', size);
       return () => a.filter(keep).length;
     });
