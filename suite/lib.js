@@ -7,7 +7,7 @@ function suiteCase(name) {
 }
 
 function defineSuite({ category, group, title }, register) {
-  register(({ method, kind, variant, size }, create) => {
+  register(({ method, kind, variant, size, issues = [], d8Flags = [], async = false }, create) => {
     const details = [kind, variant, size === undefined ? undefined : `n${size}`].filter((part) => part !== undefined);
     const slug = method
       .replace(/([a-z])([A-Z])/g, '$1-$2')
@@ -23,7 +23,10 @@ function defineSuite({ category, group, title }, register) {
       kind,
       variant,
       size,
-      label: [method, ...details].join(' '),
+      label: [method, ...details, ...issues].join(' '),
+      issues,
+      d8Flags,
+      async,
       create,
     });
   });

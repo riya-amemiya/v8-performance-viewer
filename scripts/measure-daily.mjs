@@ -58,7 +58,10 @@ async function measureMemory(bench, timed) {
     for (const runtime of shuffled(runtimes.filter(({ id }) => peaks.has(id)))) {
       try {
         peaks.get(runtime.id).push(
-          await measurePeakRss(d8Root, runtime.version, targetOf(bench), { ...jobFor(bench, suiteConfig.sampling), memoryIterations }),
+          await measurePeakRss(d8Root, runtime.version, runtime.version.kind === 'bun' ? [] : (bench.d8Flags ?? []), targetOf(bench), {
+            ...jobFor(bench, suiteConfig.sampling),
+            memoryIterations,
+          }),
         );
       } catch (error) {
         warnFailure(bench, runtime, 'memory', error);

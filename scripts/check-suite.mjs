@@ -3,15 +3,18 @@
 import { loadSuiteCases } from './lib/suite.mjs';
 
 const cases = loadSuiteCases();
-const failures = cases.flatMap(({ name, create }) => {
+const failures = [];
+for (const { name, create, async } of cases) {
   try {
     const run = create();
-    run();
-    return run() === undefined ? [`${name} returns undefined`] : [];
+    await run();
+    const result = run();
+    if ((typeof result?.then === 'function') !== async) failures.push(`${name} has the wrong async setting`);
+    if ((await result) === undefined) failures.push(`${name} returns undefined`);
   } catch (error) {
-    return [`${name} throws ${error}`];
+    failures.push(`${name} throws ${error}`);
   }
-});
+}
 
 for (const failure of failures) {
   console.error(failure);

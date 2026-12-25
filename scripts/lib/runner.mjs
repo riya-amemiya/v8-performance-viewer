@@ -80,10 +80,10 @@ function peakRssBytes(pid) {
   return Number(match[1]) * 1024;
 }
 
-export function measurePeakRss(d8Root, version, benchFile, job) {
+export function measurePeakRss(d8Root, version, flags, benchFile, job) {
   const { bin, harness } = commandFor(d8Root, version);
   return new Promise((resolvePeak, reject) => {
-    const child = spawn(bin, [harness, '--', benchFile, JSON.stringify(job)], {
+    const child = spawn(bin, [...flags, harness, '--', benchFile, JSON.stringify(job)], {
       stdio: ['pipe', 'pipe', 'ignore'],
       timeout: 5 * 60_000,
     });
