@@ -11,7 +11,7 @@ defineSuite({ category: 'array', group: 'shapes', title: 'Elements kind changes 
     for (let i = 0; i < size; i++) a.push(i < size / 2 ? i : 'text');
     return a.length;
   });
-  add({ method: 'transition', variant: 'double to object', size }, () => () => {
+  add({ method: 'transition', variant: 'double to object', size, issues: ['RIY-408'] }, () => () => {
     const a = [];
     for (let i = 0; i < size; i++) a.push(i < size / 2 ? i + 0.5 : 'text');
     return a.length;
@@ -45,7 +45,7 @@ defineSuite({ category: 'array', group: 'shapes', title: 'Elements kind changes 
         return calls;
       };
     });
-    add({ method, variant: 'array-like object', size }, () => {
+    add({ method, variant: 'array-like object', size, issues: { indexOf: ['RIY-384'], slice: ['RIY-79'] }[method] }, () => {
       const arrayLike = { length: size };
       for (let i = 0; i < size; i++) arrayLike[i] = i;
       return () => Array.prototype[method].call(arrayLike, argument) !== null;
@@ -55,7 +55,7 @@ defineSuite({ category: 'array', group: 'shapes', title: 'Elements kind changes 
       const a = Vector.from(makeArray('packed-smi', size));
       return () => a[method](argument) !== null;
     });
-    add({ method, variant: 'frozen', size }, () => {
+    add({ method, variant: 'frozen', size, issues: method === 'slice' ? ['RIY-356'] : [] }, () => {
       const a = Object.freeze(makeArray('packed-smi', size));
       return () => a[method](argument) !== null;
     });

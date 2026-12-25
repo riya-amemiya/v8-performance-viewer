@@ -149,7 +149,8 @@ defineSuite({ category: 'array', group: 'layout', title: 'Data layout, nesting, 
     ['push pop', (a) => [a.push(a[0]), a.pop()].length],
   ]) {
     for (const kind of ['packed-smi', 'packed-double', 'packed-object']) {
-      add({ method, kind, variant: 'large array', size: 1000000 }, () => {
+      const issues = { 'fill packed-smi': ['RIY-409'], 'fill packed-double': ['RIY-386'] }[`${method} ${kind}`];
+      add({ method, kind, variant: 'large array', size: 1000000, issues }, () => {
         const a = makeArray(kind, 1000000);
         return operation === undefined
           ? () => {

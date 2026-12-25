@@ -24,7 +24,7 @@ defineSuite({ category: 'typed-array', group: 'methods', title: 'Typed array met
         return a.length;
       };
     });
-    add({ method: 'for of', kind, size }, () => {
+    add({ method: 'for of', kind, size, issues: ['RIY-453'] }, () => {
       const a = make();
       const zero = value(0);
       return () => {
@@ -33,12 +33,12 @@ defineSuite({ category: 'typed-array', group: 'methods', title: 'Typed array met
         return hits;
       };
     });
-    add({ method: 'fill', kind, size }, () => {
+    add({ method: 'fill', kind, size, issues: kind === 'uint8' ? ['RIY-396'] : [] }, () => {
       const a = make();
       const one = value(1);
       return () => a.fill(one).length;
     });
-    add({ method: 'indexOf', kind, variant: 'miss', size }, () => {
+    add({ method: 'indexOf', kind, variant: 'miss', size, issues: ['uint8', 'int32'].includes(kind) ? ['RIY-383'] : [] }, () => {
       const a = make();
       const target = value(101);
       return () => a.indexOf(target);
@@ -66,7 +66,7 @@ defineSuite({ category: 'typed-array', group: 'methods', title: 'Typed array met
     add({ method: 'new', kind, variant: 'zeroed', size }, () => () => new Type(size).length);
   }
 
-  add({ method: 'from array', kind: 'float64', size }, () => {
+  add({ method: 'from array', kind: 'float64', size, issues: ['RIY-443'] }, () => {
     const a = makeArray('packed-double', size);
     return () => new Float64Array(a).length;
   });

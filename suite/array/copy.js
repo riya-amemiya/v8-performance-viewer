@@ -14,22 +14,22 @@ defineSuite({ category: 'array', group: 'copy', title: 'Copy and combine' }, (ad
       const a = makeArray(kind, size);
       return () => Array.from(a).length;
     });
-    add({ method: 'concat', kind, size }, () => {
+    add({ method: 'concat', kind, size, issues: kind === 'dictionary-smi' ? [] : ['RIY-347'] }, () => {
       const a = makeArray(kind, size);
       return () => a.concat(a).length;
     });
   }
   for (const kind of ELEMENT_KINDS) {
     const replacement = elementOf(kind, 5);
-    add({ method: 'toReversed', kind, size }, () => {
+    add({ method: 'toReversed', kind, size, issues: kind === 'holey-double' ? ['RIY-393'] : [] }, () => {
       const a = makeArray(kind, size);
       return () => a.toReversed().length;
     });
-    add({ method: 'with', kind, size }, () => {
+    add({ method: 'with', kind, size, issues: kind.startsWith('holey') ? ['RIY-339'] : [] }, () => {
       const a = makeArray(kind, size);
       return () => a.with(size / 2, replacement).length;
     });
-    add({ method: 'toSpliced', kind, size }, () => {
+    add({ method: 'toSpliced', kind, size, issues: kind.startsWith('holey') ? ['RIY-362'] : [] }, () => {
       const a = makeArray(kind, size);
       return () => a.toSpliced(size / 2, 1, replacement).length;
     });

@@ -53,7 +53,8 @@ defineSuite({ category: 'array', group: 'scaling', title: 'Scaling with size' },
 
   for (const [method, operation] of Object.entries(operations)) {
     for (const size of [4, 32, 256, 2048, 16384, 131072]) {
-      add({ method, kind: 'packed-smi', size }, () => {
+      const issues = { 'concat 4': ['RIY-347'], 'filter 131072': ['RIY-392'] }[`${method} ${size}`];
+      add({ method, kind: 'packed-smi', size, issues }, () => {
         const a = makeArray('packed-smi', size, (i) => scrambled(i, 1 << 20));
         return () => operation(a);
       });

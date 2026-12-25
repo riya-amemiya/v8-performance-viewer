@@ -25,6 +25,7 @@ suite/                  cases of the daily run
   config.json           runtimes, sampling, and shard count
   lib.js                defineSuite, array builders for each elements kind
   array/, typed-array/, core/
+  issues/               cases for individual V8 performance issues
 builds/
   package.json          exact versions of the build tools
   cases/, styles/       the programs and style sheets before the build
@@ -116,6 +117,15 @@ defineSuite({ category: 'array', group: 'search', title: 'Search' }, (add) => {
 
 The timed function returns a value derived from the work. `node scripts/check-suite.mjs` runs
 every case in Node.
+
+The first argument of `add` also takes these optional fields.
+
+| Field | Meaning |
+| --- | --- |
+| `issues` | Issue numbers such as `['RIY-345']`. They become part of the label, so the viewer's search finds the case by number. |
+| `async` | `true` when the timed function returns a promise. The harness awaits it before the next call. |
+| `requires` | A global such as `'Iterator.zipKeyed'`. `check-suite.mjs` skips the case when its Node lacks it. |
+| `d8Flags` | Extra V8 flags for d8 and Node, such as `['--no-turbofan']` for a case about Maglev. Bun ignores them, and a runtime that rejects one records no value. |
 
 ### Adding a build case or pipeline
 

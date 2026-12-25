@@ -9,7 +9,7 @@ defineSuite({ category: 'language', group: 'language', title: 'Functions, contro
     for (let i = 0; i < 1000; i++) sum += ((offset) => () => offset + i)(1)();
     return sum;
   });
-  add({ method: 'generator', variant: 'yield', size: 1000 }, () => {
+  add({ method: 'generator', variant: 'yield', size: 1000, issues: ['RIY-453'] }, () => {
     const count = function* () {
       for (let i = 0; i < 1000; i++) yield i;
     };

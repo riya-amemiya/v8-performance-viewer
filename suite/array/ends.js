@@ -1,6 +1,6 @@
 defineSuite({ category: 'array', group: 'ends', title: 'Push, pop, shift, unshift' }, (add) => {
   for (const kind of ['packed-smi', 'packed-double', 'packed-object', 'packed-string']) {
-    add({ method: 'push', kind, variant: 'grow from empty', size: 1000 }, () => {
+    add({ method: 'push', kind, variant: 'grow from empty', size: 1000, issues: ['RIY-363'] }, () => {
       const values = makeArray(kind, 1000);
       return () => {
         const a = [];
@@ -79,7 +79,7 @@ defineSuite({ category: 'array', group: 'ends', title: 'Push, pop, shift, unshif
 
   for (const kind of [...ELEMENT_KINDS, 'dictionary-smi']) {
     if (kind === 'packed-smi') continue;
-    add({ method: 'push pop', kind, variant: 'stack', size: 1000 }, () => {
+    add({ method: 'push pop', kind, variant: 'stack', size: 1000, issues: kind === 'holey-double' ? ['RIY-353'] : [] }, () => {
       const a = makeArray(kind, 1000);
       const value = elementOf(kind, 7);
       return () => {
