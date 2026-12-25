@@ -10,7 +10,7 @@ defineSuite({ category: 'array', group: 'search', title: 'Search' }, (add) => {
       });
     }
   }
-  for (const kind of ELEMENT_KINDS) {
+  for (const kind of [...ELEMENT_KINDS, 'dictionary-smi']) {
     const toNumber = numberFrom(kind);
     for (const method of ['find', 'findIndex', 'findLast', 'findLastIndex', 'some']) {
       add({ method, kind, variant: 'miss', size }, () => {
@@ -37,6 +37,31 @@ defineSuite({ category: 'array', group: 'search', title: 'Search' }, (add) => {
         return () => a.indexOf(target);
       });
     }
+  }
+  for (const method of ['lastIndexOf', 'includes', 'find', 'findIndex', 'findLast', 'findLastIndex', 'some']) {
+    for (const [variant, position] of [
+      ['hit first', 0],
+      ['hit middle', size / 2],
+      ['hit last', size - 1],
+    ]) {
+      add({ method, kind: 'packed-smi', variant, size }, () => {
+        const a = makeArray('packed-smi', size);
+        const target = ['lastIndexOf', 'includes'].includes(method) ? position : (x) => x === position;
+        return () => a[method](target);
+      });
+    }
+  }
+  for (const [variant, find] of [
+    ['find in array', (a) => a.find(({ id }) => id === size / 2).id],
+    ['Map lookup', (_a, byId) => byId.get(size / 2).id],
+    ['new Map and lookup', (a) => new Map(a.map((item) => [item.id, item])).get(size / 2).id],
+    ['map then indexOf', (a) => a.map(({ id }) => id).indexOf(size / 2)],
+  ]) {
+    add({ method: 'find by id', kind: 'packed-object', variant, size }, () => {
+      const a = makeArray('packed-object', size);
+      const byId = new Map(a.map((item) => [item.id, item]));
+      return () => find(a, byId);
+    });
   }
 
   add({ method: 'includes', kind: 'packed-double', variant: 'NaN', size }, () => {

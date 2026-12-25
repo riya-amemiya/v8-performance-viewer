@@ -1,7 +1,7 @@
 defineSuite({ category: 'array', group: 'transform', title: 'Transform and reduce' }, (add) => {
   const size = 1000;
 
-  for (const kind of ELEMENT_KINDS) {
+  for (const kind of [...ELEMENT_KINDS, 'dictionary-smi']) {
     const map = mapperFor(kind);
     const toNumber = numberFrom(kind);
     add({ method: 'map', kind, size }, () => {

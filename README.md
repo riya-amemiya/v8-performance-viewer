@@ -4,7 +4,7 @@ Measure JavaScript engines every day and follow their speed and memory use on th
 
 The repository holds two kinds of benchmarks.
 
-- `suite/` holds about 640 cases, most of them for arrays. Together with the folders under
+- `suite/` holds about 1,400 cases, most of them for arrays. Together with the folders under
   `bench/` they run every day on V8 HEAD, Node 24.x and 26.x, and Bun 1.4.x and 1.5.x. The
   results go into a SQLite database, and the viewer draws them as daily trends.
 - `bench/` holds benchmarks for individual V8 patches. Each names two or more versions, and the

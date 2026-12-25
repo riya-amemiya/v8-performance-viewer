@@ -72,4 +72,35 @@ defineSuite({ category: 'array', group: 'copy', title: 'Copy and combine' }, (ad
     const a = makeArray('packed-smi', size);
     return () => Math.max.apply(null, a);
   });
+  for (const kind of ELEMENT_KINDS) {
+    const value = elementOf(kind, 7);
+    add({ method: 'spread', kind, variant: 'append one', size }, () => {
+      const a = makeArray(kind, size);
+      return () => [...a, value].length;
+    });
+    add({ method: 'concat', kind, variant: 'append one', size }, () => {
+      const a = makeArray(kind, size);
+      return () => a.concat([value]).length;
+    });
+  }
+  add({ method: 'spread', kind: 'packed-smi', variant: 'prepend one', size }, () => {
+    const a = makeArray('packed-smi', size);
+    return () => [7, ...a].length;
+  });
+  add({ method: 'concat', kind: 'packed-smi', variant: 'empty array', size }, () => {
+    const a = makeArray('packed-smi', size);
+    return () => a.concat([]).length;
+  });
+  for (const [variant, copy] of [
+    ['slice', (a) => a.slice()],
+    ['spread', (a) => [...a]],
+    ['Array.from', (a) => Array.from(a)],
+    ['concat', (a) => a.concat()],
+    ['map', (a) => a.map((x) => x)],
+  ]) {
+    add({ method: 'copy small', kind: 'packed-smi', variant, size: 8 }, () => {
+      const a = makeArray('packed-smi', 8);
+      return () => copy(a).length;
+    });
+  }
 });

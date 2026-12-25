@@ -1,7 +1,53 @@
 defineSuite({ category: 'array', group: 'access', title: 'Element access' }, (add) => {
   const size = 1024;
 
-  for (const kind of ['packed-smi', 'packed-double', 'packed-object', 'holey-smi', 'dictionary-smi']) {
+  for (const [variant, read] of [
+    ['a[a.length - 1]', (a) => a[a.length - 1]],
+    ['at(-1)', (a) => a.at(-1)],
+    ['slice(-1)[0]', (a) => a.slice(-1)[0]],
+    ['toReversed()[0]', (a) => a.toReversed()[0]],
+  ]) {
+    add({ method: 'last element', kind: 'packed-smi', variant, size }, () => {
+      const a = makeArray('packed-smi', size);
+      return () => read(a);
+    });
+  }
+  add({ method: 'at', kind: 'packed-smi', variant: 'positive index', size }, () => {
+    const a = makeArray('packed-smi', size);
+    return () => {
+      let sum = 0;
+      for (let i = 0; i < size; i++) sum += a.at(i);
+      return sum;
+    };
+  });
+  for (const [variant, valueAt, read] of [
+    ['defaults', (i) => [i], ([a = 1, b = 2, c = 3]) => a + b + c],
+    ['skipped elements', (i) => [i, i + 1, i + 2, i + 3], ([, b, , d]) => b + d],
+    ['nested', (i) => [i, [i + 1, [i + 2]]], ([a, [b, [c]]]) => a + b + c],
+    ['array of objects', (i) => [{ id: i }, { id: i + 1 }], ([{ id: a }, { id: b }]) => a + b],
+  ]) {
+    add({ method: 'destructuring', variant, size }, () => {
+      const items = makeArray('packed-object', size, valueAt);
+      return () => {
+        let sum = 0;
+        for (let i = 0; i < size; i++) sum += read(items[i]);
+        return sum;
+      };
+    });
+  }
+  add({ method: 'destructuring', variant: 'returned pair', size }, () => {
+    const divide = (x, y) => [Math.floor(x / y), x % y];
+    return () => {
+      let sum = 0;
+      for (let i = 0; i < size; i++) {
+        const [quotient, remainder] = divide(i, 7);
+        sum += quotient + remainder;
+      }
+      return sum;
+    };
+  });
+
+  for (const kind of [...ELEMENT_KINDS, 'dictionary-smi']) {
     add({ method: 'random read', kind, size }, () => {
       const a = makeArray(kind, size);
       return () => {

@@ -76,4 +76,78 @@ defineSuite({ category: 'array', group: 'ends', title: 'Push, pop, shift, unshif
       return a.length;
     };
   });
+
+  for (const kind of [...ELEMENT_KINDS, 'dictionary-smi']) {
+    if (kind === 'packed-smi') continue;
+    add({ method: 'push pop', kind, variant: 'stack', size: 1000 }, () => {
+      const a = makeArray(kind, 1000);
+      const value = elementOf(kind, 7);
+      return () => {
+        a.push(value);
+        return a.pop() === value;
+      };
+    });
+    if (kind === 'dictionary-smi') continue;
+    add({ method: 'shift push', kind, variant: 'queue', size: 1000 }, () => {
+      const a = makeArray(kind, 1000);
+      const value = elementOf(kind, 7);
+      return () => {
+        a.push(value);
+        return a.shift() !== null;
+      };
+    });
+    add({ method: 'unshift shift', kind, variant: 'front', size: 1000 }, () => {
+      const a = makeArray(kind, 1000);
+      const value = elementOf(kind, 7);
+      return () => {
+        a.unshift(value);
+        return a.shift() === value;
+      };
+    });
+    add({ method: 'unshift pop', kind, variant: 'rotate', size: 1000 }, () => {
+      const a = makeArray(kind, 1000);
+      const value = elementOf(kind, 7);
+      return () => {
+        a.unshift(value);
+        return a.pop() !== null;
+      };
+    });
+  }
+  for (const size of [100, 10000]) {
+    add({ method: 'unshift', kind: 'packed-smi', variant: 'grow from empty', size }, () => () => {
+      const a = [];
+      for (let i = 0; i < size; i++) a.unshift(i);
+      return a.length;
+    });
+    add({ method: 'shift', kind: 'packed-smi', variant: 'drain', size }, () => {
+      const source = makeArray('packed-smi', size);
+      return () => {
+        const a = source.slice();
+        let sum = 0;
+        while (a.length > 0) sum += a.shift();
+        return sum;
+      };
+    });
+  }
+  add({ method: 'unshift', kind: 'packed-smi', variant: 'spread', size: 1000 }, () => {
+    const chunk = makeArray('packed-smi', 1000);
+    return () => {
+      const a = [0];
+      a.unshift(...chunk);
+      return a.length;
+    };
+  });
+  add({ method: 'push', kind: 'packed-object', variant: 'new objects', size: 1000 }, () => () => {
+    const a = [];
+    for (let i = 0; i < 1000; i++) a.push({ id: i });
+    return a.length;
+  });
+  add({ method: 'length', kind: 'packed-smi', variant: 'extend', size: 1000 }, () => {
+    const source = makeArray('packed-smi', 1000);
+    return () => {
+      const a = source.slice();
+      a.length = 2000;
+      return a.length;
+    };
+  });
 });

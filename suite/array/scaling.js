@@ -24,6 +24,31 @@ defineSuite({ category: 'array', group: 'scaling', title: 'Scaling with size' },
       return copy.length;
     },
     join: (a) => a.join().length,
+    forEach: (a) => {
+      let sum = 0;
+      a.forEach((x) => {
+        sum += x;
+      });
+      return sum;
+    },
+    includes: (a) => a.includes(-1),
+    lastIndexOf: (a) => a.lastIndexOf(-1),
+    findIndex: (a) => a.findIndex((x) => x === -1),
+    flatMap: (a) => a.flatMap((x) => [x, x]).length,
+    fill: (a) => a.fill(1).length,
+    reverse: (a) => a.reverse().length,
+    toReversed: (a) => a.toReversed().length,
+    toSorted: (a) => a.toSorted((x, y) => x - y).length,
+    'Array.from': (a) => Array.from(a).length,
+    'splice middle': (a) => {
+      a.splice(a.length / 2, 1);
+      a.splice(a.length / 2, 0, 1);
+      return a.length;
+    },
+    'shift push': (a) => {
+      a.push(1);
+      return a.shift();
+    },
   };
 
   for (const [method, operation] of Object.entries(operations)) {

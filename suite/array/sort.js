@@ -46,4 +46,56 @@ defineSuite({ category: 'array', group: 'sort', title: 'Sort' }, (add) => {
     const source = makeArray('packed-object', size, (i) => ({ id: scrambled(i, 10), name: `key${scrambled(i, size)}` }));
     return () => source.slice().sort((a, b) => a.id - b.id || comparators.string(a.name, b.name)).length;
   });
+  for (const kind of ['packed-smi', 'packed-double', 'packed-object', 'packed-string']) {
+    const compare = comparators[kind.slice(kind.indexOf('-') + 1)];
+    for (const length of [8, 32, 20000]) {
+      add({ method: 'sort', kind, variant: 'comparator', size: length }, () => {
+        const source = shuffledArray(kind, length);
+        return () => source.slice().sort(compare).length;
+      });
+    }
+  }
+  for (const kind of ['packed-smi', 'packed-double', 'packed-string']) {
+    add({ method: 'toSorted', kind, variant: 'default order', size }, () => {
+      const source = shuffledArray(kind, size);
+      return () => source.toSorted().length;
+    });
+  }
+  add({ method: 'sort', kind: 'packed-smi', variant: 'descending', size }, () => {
+    const source = shuffledArray('packed-smi', size);
+    return () => source.slice().sort((a, b) => b - a).length;
+  });
+  add({ method: 'sort', kind: 'packed-smi', variant: 'sort and reverse', size }, () => {
+    const source = shuffledArray('packed-smi', size);
+    return () => source.slice().sort(comparators.smi).reverse().length;
+  });
+  add({ method: 'sort', variant: 'undefined among integers', size }, () => {
+    const source = makeArray('packed-any', size, (i) => (i % 4 === 0 ? undefined : scrambled(i, size)));
+    return () => source.slice().sort(comparators.smi).length;
+  });
+  add({ method: 'sort', kind: 'packed-string', variant: 'Intl.Collator', size: 100 }, () => {
+    const source = shuffledArray('packed-string', 100);
+    const { compare } = new Intl.Collator('en');
+    return () => source.slice().sort(compare).length;
+  });
+  add({ method: 'sort', kind: 'packed-string', variant: 'by length', size }, () => {
+    const source = makeArray('packed-string', size, (i) => 'x'.repeat(scrambled(i, 50)));
+    return () => source.slice().sort((a, b) => a.length - b.length).length;
+  });
+  add({ method: 'sort', kind: 'packed-string', variant: 'key computed in comparator', size: 100 }, () => {
+    const source = shuffledArray('packed-string', 100);
+    return () => source.slice().sort((a, b) => Number(a.slice(3)) - Number(b.slice(3))).length;
+  });
+  add({ method: 'sort', kind: 'packed-string', variant: 'key computed before sorting', size: 100 }, () => {
+    const source = shuffledArray('packed-string', 100);
+    return () =>
+      source
+        .map((text) => ({ text, key: Number(text.slice(3)) }))
+        .sort((a, b) => a.key - b.key)
+        .map(({ text }) => text).length;
+  });
+  add({ method: 'sort', kind: 'packed-smi', variant: 'ten smallest', size }, () => {
+    const source = shuffledArray('packed-smi', size);
+    return () => source.toSorted(comparators.smi).slice(0, 10).length;
+  });
 });
