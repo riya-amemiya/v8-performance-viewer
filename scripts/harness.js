@@ -48,14 +48,10 @@ var job = scriptArgs.length > 1 ? JSON.parse(scriptArgs[1]) : {};
 
 try {
   if (job.prelude) load(job.prelude);
-  load(scriptArgs[0]);
+  if (!job.module) load(scriptArgs[0]);
   if (job.caseName) globalThis.run = suiteCase(job.caseName).create();
 } catch (e) {
   fail('failed to load bench file "' + scriptArgs[0] + '"; ' + String(e));
-}
-
-if (typeof globalThis.run !== 'function') {
-  fail('bench file must define a global function run()');
 }
 
 var config = Object.assign({}, DEFAULTS, typeof globalThis.BENCH_CONFIG === 'object' ? globalThis.BENCH_CONFIG : {}, job.config);
@@ -109,39 +105,53 @@ function stats(values) {
   };
 }
 
-try {
-  if (typeof globalThis.setup === 'function') {
-    setup();
+function measure() {
+  if (typeof globalThis.run !== 'function') {
+    fail('bench file must define a global function run()');
   }
 
-  if (job.memoryIterations) {
-    measureOnce(job.memoryIterations);
-    print('V8BENCH_MEMORY_READY');
-    readline();
-    quit(0);
+  try {
+    if (typeof globalThis.setup === 'function') {
+      setup();
+    }
+
+    if (job.memoryIterations) {
+      measureOnce(job.memoryIterations);
+      print('V8BENCH_MEMORY_READY');
+      readline();
+      quit(0);
+    }
+
+    var inner = config.innerIterations > 0 ? config.innerIterations : calibrate();
+
+    for (var w = 0; w < config.warmupSamples; w++) {
+      measureOnce(inner);
+    }
+
+    var opsPerSec = [];
+    for (var s = 0; s < config.samples; s++) {
+      var elapsedMs = measureOnce(inner);
+      opsPerSec.push((inner * 1000) / elapsedMs);
+    }
+
+    var result = {
+      version: version(),
+      innerIterations: inner,
+      samples: opsPerSec,
+      stats: stats(opsPerSec),
+      // Referencing the sink keeps it observably alive.
+      sinkType: typeof __benchSink,
+    };
+    print('V8BENCH_RESULT ' + JSON.stringify(result));
+  } catch (e) {
+    fail('bench execution failed; ' + String(e));
   }
+}
 
-  var inner = config.innerIterations > 0 ? config.innerIterations : calibrate();
-
-  for (var w = 0; w < config.warmupSamples; w++) {
-    measureOnce(inner);
-  }
-
-  var opsPerSec = [];
-  for (var s = 0; s < config.samples; s++) {
-    var elapsedMs = measureOnce(inner);
-    opsPerSec.push((inner * 1000) / elapsedMs);
-  }
-
-  var result = {
-    version: version(),
-    innerIterations: inner,
-    samples: opsPerSec,
-    stats: stats(opsPerSec),
-    // Referencing the sink keeps it observably alive.
-    sinkType: typeof __benchSink,
-  };
-  print('V8BENCH_RESULT ' + JSON.stringify(result));
-} catch (e) {
-  fail('bench execution failed; ' + String(e));
+if (job.module) {
+  import(scriptArgs[0]).then(measure, function (e) {
+    fail('failed to import bench module "' + scriptArgs[0] + '"; ' + String(e));
+  });
+} else {
+  measure();
 }

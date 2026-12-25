@@ -4,6 +4,7 @@ import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
 import { arg } from './lib/args.mjs';
+import { readBuildOutputs, readToolVersions } from './lib/builds.mjs';
 import { openDb, recordComparisons, recordRun } from './lib/db.mjs';
 
 function readJsonFiles(root) {
@@ -25,6 +26,8 @@ if (process.argv.includes('--measurements')) {
   const count = recordRun(db, {
     plan: JSON.parse(readFileSync(arg('--plan'), 'utf8')),
     shards: readJsonFiles(resolve(arg('--measurements'))),
+    tools: readToolVersions(),
+    outputs: readBuildOutputs(),
     commit: process.env.GITHUB_SHA,
     githubRunId: process.env.GITHUB_RUN_ID,
   });

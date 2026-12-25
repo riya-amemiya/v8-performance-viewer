@@ -18,6 +18,7 @@
   --series-bun15: #00b894;
   --series-node24: #f2a600;
   --series-bun14: #ee7fac;
+  --series-chrome: #7b5cd6;
   --better: #257de0;
   --worse: #e2553d;
   --neutral: #e9edf3;
@@ -697,15 +698,46 @@
     text-align: center;
   }
 
-  .matrix td a {
+  .matrix td :is(a, button) {
     display: block;
+    width: 100%;
     padding: 0.375rem 0.25rem;
     border-radius: 0.1875rem;
     color: var(--ink-1);
   }
 
-  .matrix td a:hover {
+  .matrix td :is(a, button):hover {
     outline: 2px solid var(--ink-1);
+  }
+
+  .build-matrix td {
+    width: auto;
+  }
+
+  .build-matrix th[scope="row"] {
+    white-space: nowrap;
+  }
+
+  .build-code {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    gap: 0 1rem;
+  }
+
+  .build-code section {
+    min-width: 0;
+  }
+
+  .build-code pre {
+    max-height: 26rem;
+    margin-block-start: 0.375rem;
+    padding: 0.75rem;
+    overflow: auto;
+    border-radius: 0.5rem;
+    background: var(--page);
+    font-size: 0.75rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 
   .matrix-key {
@@ -762,7 +794,7 @@
 
   @media (forced-colors: active) {
     .line-key,
-    .matrix td a {
+    .matrix td :is(a, button) {
       forced-color-adjust: none;
     }
   }

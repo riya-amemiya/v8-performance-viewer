@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 
 const SCHEMA = `
@@ -45,6 +46,23 @@ const SCHEMA = `
     cpu_id INTEGER REFERENCES cpus (id),
     PRIMARY KEY (bench_id, run_id, runtime_id)
   ) WITHOUT ROWID;
+  CREATE TABLE IF NOT EXISTS run_tools (
+    run_id INTEGER NOT NULL REFERENCES runs (id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    version TEXT NOT NULL,
+    PRIMARY KEY (run_id, name)
+  ) WITHOUT ROWID;
+  CREATE TABLE IF NOT EXISTS outputs (
+    id INTEGER PRIMARY KEY,
+    sha256 TEXT NOT NULL UNIQUE,
+    code TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS run_outputs (
+    run_id INTEGER NOT NULL REFERENCES runs (id) ON DELETE CASCADE,
+    bench_id INTEGER NOT NULL REFERENCES benches (id),
+    output_id INTEGER NOT NULL REFERENCES outputs (id),
+    PRIMARY KEY (run_id, bench_id)
+  ) WITHOUT ROWID;
   CREATE TABLE IF NOT EXISTS comparisons (
     bench TEXT NOT NULL,
     generated_at TEXT NOT NULL,
@@ -86,7 +104,7 @@ function idLookup(db, table, column) {
   };
 }
 
-export function recordRun(db, { plan, shards, commit = null, githubRunId = null }) {
+export function recordRun(db, { plan, shards, tools = [], outputs = [], commit = null, githubRunId = null }) {
   const measured = shards.flatMap(({ cpu, results }) => results.map((result) => ({ cpu, ...result })));
   if (measured.length === 0) {
     throw new Error('no measurements to record');
@@ -106,7 +124,7 @@ export function recordRun(db, { plan, shards, commit = null, githubRunId = null 
       .run(plan.startedAt.slice(0, 10), plan.startedAt, commit, githubRunId);
 
     const insertRuntime = db.prepare('INSERT INTO run_runtimes VALUES (?, ?, ?, ?, ?, ?, ?)');
-    for (const { id, label, spec, version } of plan.runtimes) {
+    for (const { id, label, spec, version } of [...plan.runtimes, ...shards.flatMap(({ runtimes = [] }) => runtimes)]) {
       insertRuntime.run(
         runId,
         runtimeId(id),
@@ -129,6 +147,18 @@ export function recordRun(db, { plan, shards, commit = null, githubRunId = null 
         peakRssBytes,
         cpu === null ? null : cpuId(cpu),
       );
+    }
+
+    const insertTool = db.prepare('INSERT INTO run_tools VALUES (?, ?, ?)');
+    for (const { name, version } of tools) {
+      insertTool.run(runId, name, version);
+    }
+    const insertOutput = db.prepare('INSERT INTO outputs (sha256, code) VALUES (?, ?) ON CONFLICT DO NOTHING');
+    const linkOutput = db.prepare('INSERT INTO run_outputs SELECT ?, ?, id FROM outputs WHERE sha256 = ?');
+    for (const { bench, code } of outputs) {
+      const sha256 = createHash('sha256').update(code).digest('hex');
+      insertOutput.run(sha256, code);
+      linkOutput.run(runId, benchId(bench), sha256);
     }
   });
   return measured.length;

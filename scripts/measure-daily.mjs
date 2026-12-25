@@ -5,8 +5,8 @@ import { cpus } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { arg } from './lib/args.mjs';
-import { flagsFor, measurePeakRss, repoRoot, runHarness, shuffled, stats } from './lib/runner.mjs';
-import { preludePath, suiteConfig } from './lib/suite.mjs';
+import { flagsFor, measurePeakRss, runHarness, shuffled, stats } from './lib/runner.mjs';
+import { jobFor, suiteConfig, targetOf } from './lib/suite.mjs';
 
 const plan = JSON.parse(readFileSync(arg('--plan'), 'utf8'));
 const d8Root = resolve(arg('--d8-root'));
@@ -21,13 +21,6 @@ const runtimes = plan.runtimes.filter(({ label, version }) => {
   return available;
 });
 
-function jobFor(bench) {
-  return {
-    config: suiteConfig.sampling,
-    ...(bench.caseName ? { prelude: preludePath, caseName: bench.caseName } : {}),
-  };
-}
-
 function warnFailure(bench, runtime, stage, error) {
   console.log(`::warning::${bench.name}; ${runtime.label}; ${stage} failed; ${String(error).split('\n')[0].slice(0, 300)}`);
 }
@@ -41,8 +34,8 @@ function measureTime(bench) {
           d8Root,
           runtime.version,
           flagsFor(runtime.version, bench.d8Flags),
-          resolve(repoRoot, bench.file),
-          jobFor(bench),
+          targetOf(bench),
+          jobFor(bench, suiteConfig.sampling),
         );
         const entry = collected.get(runtime.id);
         entry.samples.push(...result.samples);
@@ -65,7 +58,7 @@ async function measureMemory(bench, timed) {
     for (const runtime of shuffled(runtimes.filter(({ id }) => peaks.has(id)))) {
       try {
         peaks.get(runtime.id).push(
-          await measurePeakRss(d8Root, runtime.version, resolve(repoRoot, bench.file), { ...jobFor(bench), memoryIterations }),
+          await measurePeakRss(d8Root, runtime.version, targetOf(bench), { ...jobFor(bench, suiteConfig.sampling), memoryIterations }),
         );
       } catch (error) {
         warnFailure(bench, runtime, 'memory', error);

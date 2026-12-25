@@ -3,6 +3,7 @@ import { join, relative } from 'node:path';
 import vm from 'node:vm';
 
 import { loadBenches } from '../plan.mjs';
+import { loadBuildBenches } from './builds.mjs';
 import { repoRoot } from './runner.mjs';
 
 const suiteRoot = join(repoRoot, 'suite');
@@ -39,6 +40,18 @@ export function loadSuiteCases() {
   return cases;
 }
 
+export function targetOf(bench) {
+  return join(repoRoot, bench.module ?? bench.file);
+}
+
+export function jobFor(bench, config) {
+  return {
+    config,
+    ...(bench.caseName ? { prelude: preludePath, caseName: bench.caseName } : {}),
+    ...(bench.module ? { module: true } : {}),
+  };
+}
+
 export function loadDailyBenches(filter) {
   const suiteBenches = loadSuiteCases().map(({ create, ...bench }) => bench);
   const patchBenches = loadBenches('').map((bench) => ({
@@ -50,5 +63,5 @@ export function loadDailyBenches(filter) {
     file: join(bench.dir, bench.bench),
     d8Flags: bench.d8Flags,
   }));
-  return [...suiteBenches, ...patchBenches].filter((bench) => bench.name.includes(filter));
+  return [...suiteBenches, ...patchBenches, ...loadBuildBenches()].filter((bench) => bench.name.includes(filter));
 }

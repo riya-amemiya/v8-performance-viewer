@@ -4,16 +4,12 @@ import { loadSite, seriesColor, versionLabel } from '../lib/data';
 import type { Bench, Metric, Site } from '../lib/data';
 import { byId, html, lineKey } from '../lib/dom';
 import { formatRatio, formatterFor, formatTime } from '../lib/format';
+import { cellStyle } from '../lib/ratio';
 import { hideTooltip, showTooltip } from '../lib/tooltip';
 
 const KINDS = ['packed-smi', 'packed-double', 'packed-object', 'packed-string', 'holey-smi', 'holey-double', 'holey-object', 'dictionary-smi'];
 const MIN_KINDS_PER_ROW = 3;
 const trendsUrl = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/`;
-
-function cellStyle(ratio: number): string {
-  const strength = Math.min(Math.abs(Math.log2(ratio)), 1) * 55;
-  return `background:color-mix(in oklab, var(--${ratio < 1 ? 'better' : 'worse'}) ${strength.toFixed(0)}%, var(--neutral))`;
-}
 
 function start(site: Site): void {
   const subject = byId<HTMLSelectElement>('subject');

@@ -41,6 +41,28 @@ export interface BenchSeries {
   cpu: (number | null)[];
 }
 
+export interface Pipeline {
+  id: string;
+  label: string;
+  stage: 'source' | 'bundle' | 'compile' | 'minify' | 'lower';
+  tools: string[];
+}
+
+export interface BuildSet {
+  runtimes: Site['runtimes'];
+  days: Day[];
+  pipelines: Pipeline[];
+  benches: Bench[];
+}
+
+export interface Builds {
+  sample: boolean;
+  cpus: string[];
+  tools: Record<string, string>[];
+  scripts: BuildSet;
+  styles: BuildSet;
+}
+
 export type Metric = 'time' | 'memory';
 
 const seriesByGroup = new Map<string, Promise<Record<string, BenchSeries>>>();
@@ -55,6 +77,14 @@ async function loadJson<T>(path: string): Promise<T> {
 
 export function loadSite(): Promise<Site> {
   return loadJson<Site>('site.json');
+}
+
+export function loadBuilds(): Promise<Builds> {
+  return loadJson<Builds>('builds.json');
+}
+
+export function loadOutputs(group: string): Promise<Record<string, string | null>> {
+  return loadJson<Record<string, string | null>>(`outputs/${group}.json`);
 }
 
 export async function loadSeries({ group, name }: Bench): Promise<BenchSeries> {
@@ -74,5 +104,5 @@ export function versionLabel(version: RuntimeVersion | null): string {
   if (version.resolved.startsWith('main@')) {
     return `${version.version ?? 'main'} at ${version.sha.slice(0, 7)}`;
   }
-  return version.version?.replace(/^(node|bun) /, '') ?? version.resolved;
+  return version.version?.replace(/^(node|bun|chrome) /, '') ?? version.resolved;
 }

@@ -7,8 +7,8 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
 import { arg } from './lib/args.mjs';
-import { commandFor, flagsFor, repoRoot } from './lib/runner.mjs';
-import { loadDailyBenches, preludePath } from './lib/suite.mjs';
+import { commandFor, flagsFor } from './lib/runner.mjs';
+import { jobFor, loadDailyBenches, targetOf } from './lib/suite.mjs';
 
 const { runtimes } = JSON.parse(readFileSync(arg('--plan'), 'utf8'));
 const d8Root = resolve(arg('--d8-root'));
@@ -21,14 +21,13 @@ async function drain() {
   for (let next = pending.pop(); next; next = pending.pop()) {
     const { bench, runtime } = next;
     const { bin, harness } = commandFor(d8Root, runtime.version);
-    const job = { config, ...(bench.caseName ? { prelude: preludePath, caseName: bench.caseName } : {}) };
     try {
       await promisify(execFile)(bin, [
         ...flagsFor(runtime.version, bench.d8Flags),
         harness,
         '--',
-        resolve(repoRoot, bench.file),
-        JSON.stringify(job),
+        targetOf(bench),
+        JSON.stringify(jobFor(bench, config)),
       ], { timeout: 60_000 });
     } catch (error) {
       const output = `${error.stdout ?? ''}${error.stderr ?? ''}`.trim() || String(error);

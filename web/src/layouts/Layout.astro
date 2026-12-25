@@ -4,7 +4,7 @@ import '../styles/global.css';
 interface Props {
   title: string;
   description: string;
-  current: 'trends' | 'array' | 'versions';
+  current: 'trends' | 'array' | 'builds' | 'versions';
 }
 
 const { title, description, current } = Astro.props;
@@ -12,6 +12,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const pages = [
   { id: 'trends', label: 'Daily trends', href: `${base}/` },
   { id: 'array', label: 'Array', href: `${base}/array/` },
+  { id: 'builds', label: 'Builds', href: `${base}/builds/` },
   { id: 'versions', label: 'V8 versions', href: `${base}/versions/` },
 ];
 ---

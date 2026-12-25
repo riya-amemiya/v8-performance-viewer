@@ -1,0 +1,31 @@
+:root {
+  --hue: 220;
+  --space: 4px;
+  --surface: #ffffff;
+  --text: #1a1f2b;
+  --accent: hsl(220, 60%, 30%);
+  --border: #d5dbe5;
+  --radius: calc(var(--space) * 2);
+}
+
+.dark {
+  --surface: #171c28;
+  --text: #eef1f7;
+  --accent: hsl(220, 80%, 75%);
+  --border: #303a50;
+}
+
+.panel {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: calc(var(--space) * 4);
+}
+
+.panel .title { color: var(--accent); margin-bottom: calc(var(--space) * 2); }
+.panel .value { color: color-mix(in srgb, var(--text) 80%, transparent); }
+.panel .badge { background: var(--accent, #333333); color: var(--surface); padding: var(--space) calc(var(--space) * 2); }
+.panel .meter { border-bottom: calc(var(--space) / 2) solid var(--accent); }
+.panel:nth-child(even) { --accent: hsl(20, 80%, 45%); }
+.panel:nth-child(3n) { --space: 6px; }

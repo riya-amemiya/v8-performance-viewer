@@ -27,6 +27,14 @@ Run every case of the daily suite:
 node scripts/check-suite.mjs
 ```
 
+Run every build pipeline and compare each result with its source:
+
+```sh
+cd builds
+bun install
+node build.mjs
+```
+
 Test and build the viewer with generated data:
 
 ```sh
@@ -44,7 +52,8 @@ under `bench/`.
 ## Benchmarks
 
 Each benchmark is a folder under `bench/` with a `config.json` and the
-benchmark script. Cases for the daily run live under `suite/`. See the README
+benchmark script. Cases for the daily run live under `suite/`, and programs
+measured before and after a build live under `builds/`. See the README
 for the version specs and both script formats.
 
 ## Pull requests
