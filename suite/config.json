@@ -1,6 +1,6 @@
 {
   "baseline": "node24",
-  "shards": 16,
+  "shards": 20,
   "rounds": 3,
   "sampling": { "samples": 10, "warmupSamples": 5, "minSampleMs": 50 },
   "runtimes": [

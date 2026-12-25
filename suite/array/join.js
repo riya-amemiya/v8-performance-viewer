@@ -1,7 +1,7 @@
 defineSuite({ category: 'array', group: 'join', title: 'Join and serialize' }, (add) => {
   const size = 1000;
 
-  for (const kind of ['packed-smi', 'packed-double', 'packed-string', 'holey-smi', 'dictionary-smi']) {
+  for (const kind of [...ELEMENT_KINDS, 'dictionary-smi']) {
     add({ method: 'join', kind, size }, () => {
       const a = makeArray(kind, size);
       return () => a.join(',').length;
@@ -19,7 +19,7 @@ defineSuite({ category: 'array', group: 'join', title: 'Join and serialize' }, (
     const nested = Array.from({ length: 100 }, () => [1, 2, 3]);
     return () => nested.join(';').length;
   });
-  for (const kind of ['packed-smi', 'packed-double', 'packed-object', 'packed-string']) {
+  for (const kind of [...ELEMENT_KINDS, 'dictionary-smi']) {
     add({ method: 'JSON.stringify', kind, size }, () => {
       const a = makeArray(kind, size);
       return () => JSON.stringify(a).length;
