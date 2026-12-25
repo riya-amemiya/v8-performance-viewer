@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  color-scheme: light dark;
+  color-scheme: only light;
   --page: #eaeff5;
   --surface-1: #ffffff;
   --sunken: #dde5ee;
@@ -26,35 +26,6 @@
   --delta-good: #17663a;
   --delta-bad: #b3261e;
   --notice: #fdf1cf;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --page: #0e1626;
-    --surface-1: #172136;
-    --sunken: #0a101d;
-    --ink-1: #eaf0fa;
-    --ink-2: #b7c3d8;
-    --ink-muted: #93a2bc;
-    --grid: #26334d;
-    --axis: #4a5a7a;
-    --ring: #2b3955;
-    --accent: #a9c4f5;
-    --on-accent: #0e1626;
-    --series-v8: #338ced;
-    --series-node26: #e76624;
-    --series-bun15: #00a888;
-    --series-node24: #d28e05;
-    --series-bun14: #e24d8b;
-    --better: #338ced;
-    --worse: #e5604a;
-    --neutral: #26334d;
-    --series-baseline: #338ced;
-    --on-baseline: #ffffff;
-    --delta-good: #6fd195;
-    --delta-bad: #ff9a8f;
-    --notice: #3a3115;
-  }
 }
 
 @theme inline {
